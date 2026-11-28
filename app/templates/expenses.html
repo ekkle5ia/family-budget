@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="month-nav">
+  <a href="/?month={{ prev_m }}" class="btn btn-ghost" aria-label="Previous month">‹</a>
+  <h1>{{ month_label }}</h1>
+  <a href="/?month={{ next_m }}" class="btn btn-ghost" aria-label="Next month">›</a>
+</div>
+
+<div class="summary card">
+  <span class="muted">Total spent</span>
+  <strong class="big">{{ total | rupiah }}</strong>
+  <span class="muted">{{ expenses|length }} expense{{ "" if expenses|length == 1 else "s" }}</span>
+</div>
+
+<form method="get" class="filters">
+  <input type="hidden" name="month" value="{{ month }}">
+  <select name="category" onchange="this.form.submit()">
+    <option value="">All categories</option>
+    <option value="0" {% if selected_category == 0 %}selected{% endif %}>Uncategorised</option>
+    {% for c in categories %}
+    <option value="{{ c.id }}" {% if selected_category == c.id %}selected{% endif %}>{{ c.name }}</option>
+    {% endfor %}
+  </select>
+</form>
+
+{% if expenses %}
+<ul class="expense-list">
+  {% for e in expenses %}
+  <li>
+    <a href="/expenses/{{ e.id }}" class="expense-row">
+      <span class="dot" style="background: {{ e.category.color if e.category else 'var(--border)' }}"></span>
+      <span class="main">
+        <span class="merchant">{{ e.merchant or e.description or "(no merchant)" }}</span>
+        <span class="meta">
+          {{ e.occurred_at.strftime("%d %b, %H:%M") }} ·
+          {{ e.category.name if e.category else "Uncategorised" }}
+          {% if e.source == "email" %}<span class="tag">BCA</span>{% endif %}
+        </span>
+      </span>
+      <span class="amount">{{ e.amount | rupiah }}</span>
+    </a>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<div class="empty card">
+  <p>No expenses recorded for {{ month_label }}.</p>
+  <a href="/expenses/new" class="btn">Add an expense</a>
+</div>
+{% endif %}
+{% endblock %}

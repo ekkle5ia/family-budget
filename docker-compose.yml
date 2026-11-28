@@ -1,0 +1,13 @@
+services:
+  family-budget:
+    build: .
+    image: family-budget:latest
+    container_name: family-budget
+    ports:
+      - "8085:8000"
+    environment:
+      APP_PASSWORD: "change-this-household-password"
+      TZ: Asia/Jakarta
+    volumes:
+      - /mnt/user/appdata/family-budget:/data
+    restart: unless-stopped

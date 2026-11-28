@@ -1,0 +1,22 @@
+Hello FAMILY MEMBER,
+You just made a transaction through myBCA.
+Here are the details of your transaction :
+
+Status	:	Successful
+Transaction Date	:	28 Nov 2026 15:29:57
+Transaction Type	:	QRIS Payment
+Payment to	:	VaultAutoMuseum
+Merchant Location	:	JAKARTA SELAT, 12410, ID
+Acquirer	:	DOKU
+Merchant PAN	:	9360089900000000006
+Terminal ID	:	A01
+Source of Fund	:	TAHAPAN - 7105****00
+Customer PAN	:	9360000000000000004
+Total Payment	:	IDR 224,000.00
+RRN	:	000000005
+Reference No.	:	9527120261128152954000QRS0000000002
+Please save this email as your transaction reference.
+If you do not recognize this transaction, immediately contact Halo BCA at 1500888.
+Best Regards,
+
+PT Bank Central Asia Tbk

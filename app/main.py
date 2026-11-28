@@ -1,0 +1,183 @@
+from contextlib import asynccontextmanager
+from datetime import date, datetime
+from pathlib import Path
+from typing import Annotated
+
+from fastapi import Depends, FastAPI, Form, HTTPException, Request
+from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+from sqlalchemy import extract, func, select
+from sqlalchemy.orm import Session
+from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.middleware.sessions import SessionMiddleware
+
+from . import config
+from .auth import check_password, require_login
+from .db import get_session, init_db
+from .formatting import format_rupiah, parse_rupiah
+from .models import Category, Expense
+
+BASE = Path(__file__).parent
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    init_db()
+    yield
+
+
+app = FastAPI(title="Family Budget", lifespan=lifespan)
+# Order matters: the session middleware must wrap the login check, so it is added last.
+app.add_middleware(BaseHTTPMiddleware, dispatch=require_login)
+app.add_middleware(SessionMiddleware, secret_key=config.SECRET_KEY, max_age=60 * 60 * 24 * 90, same_site="lax")
+app.mount("/static", StaticFiles(directory=BASE / "static"), name="static")
+
+templates = Jinja2Templates(directory=BASE / "templates")
+templates.env.filters["rupiah"] = format_rupiah
+
+DB = Annotated[Session, Depends(get_session)]
+
+
+def active_categories(db: Session) -> list[Category]:
+    return list(db.scalars(select(Category).where(Category.archived.is_(False)).order_by(Category.name)))
+
+
+# ---------- auth ----------
+
+@app.get("/healthz")
+def healthz():
+    return {"ok": True}
+
+
+@app.get("/login", response_class=HTMLResponse)
+def login_page(request: Request, next: str = "/"):
+    return templates.TemplateResponse(request, "login.html", {"next": next, "error": None})
+
+
+@app.post("/login")
+def login(request: Request, password: Annotated[str, Form()], next: Annotated[str, Form()] = "/"):
+    if not check_password(password):
+        return templates.TemplateResponse(
+            request, "login.html", {"next": next, "error": "Wrong password"}, status_code=401
+        )
+    request.session["auth"] = True
+    # Only allow local redirects.
+    return RedirectResponse(next if next.startswith("/") and not next.startswith("//") else "/", status_code=303)
+
+
+@app.post("/logout")
+def logout(request: Request):
+    request.session.clear()
+    return RedirectResponse("/login", status_code=303)
+
+
+# ---------- expenses ----------
+
+@app.get("/", response_class=HTMLResponse)
+def expense_list(request: Request, db: DB, month: str | None = None, category: int | None = None):
+    today = date.today()
+    try:
+        year, mon = (int(x) for x in (month or f"{today:%Y-%m}").split("-"))
+        date(year, mon, 1)
+    except ValueError:
+        year, mon = today.year, today.month
+
+    filters = [extract("year", Expense.occurred_at) == year, extract("month", Expense.occurred_at) == mon]
+    if category == 0:
+        filters.append(Expense.category_id.is_(None))
+    elif category:
+        filters.append(Expense.category_id == category)
+
+    expenses = list(db.scalars(select(Expense).where(*filters).order_by(Expense.occurred_at.desc())))
+    total = db.scalar(select(func.coalesce(func.sum(Expense.amount), 0)).where(*filters))
+
+    prev_m = f"{year - 1}-12" if mon == 1 else f"{year}-{mon - 1:02d}"
+    next_m = f"{year + 1}-01" if mon == 12 else f"{year}-{mon + 1:02d}"
+    return templates.TemplateResponse(
+        request,
+        "expenses.html",
+        {
+            "expenses": expenses,
+            "total": total,
+            "month": f"{year}-{mon:02d}",
+            "month_label": date(year, mon, 1).strftime("%B %Y"),
+            "prev_m": prev_m,
+            "next_m": next_m,
+            "categories": active_categories(db),
+            "selected_category": category,
+        },
+    )
+
+
+def _form_context(db: Session, expense: Expense | None, error: str | None = None, form: dict | None = None):
+    return {"expense": expense, "categories": active_categories(db), "error": error, "form": form or {}}
+
+
+@app.get("/expenses/new", response_class=HTMLResponse)
+def new_expense(request: Request, db: DB):
+    return templates.TemplateResponse(request, "expense_form.html", _form_context(db, None))
+
+
+@app.get("/expenses/{expense_id}", response_class=HTMLResponse)
+def edit_expense(request: Request, expense_id: int, db: DB):
+    expense = db.get(Expense, expense_id)
+    if not expense:
+        raise HTTPException(404)
+    return templates.TemplateResponse(request, "expense_form.html", _form_context(db, expense))
+
+
+@app.post("/expenses/save")
+def save_expense(
+    request: Request,
+    db: DB,
+    occurred_at: Annotated[str, Form()],
+    amount: Annotated[str, Form()],
+    merchant: Annotated[str, Form()] = "",
+    description: Annotated[str, Form()] = "",
+    category_id: Annotated[str, Form()] = "",
+    expense_id: Annotated[str, Form()] = "",
+):
+    expense = db.get(Expense, int(expense_id)) if expense_id else None
+    form = dict(occurred_at=occurred_at, amount=amount, merchant=merchant, description=description,
+                category_id=category_id)
+    try:
+        parsed_amount = parse_rupiah(amount)
+        if parsed_amount <= 0:
+            raise ValueError
+    except ValueError:
+        return templates.TemplateResponse(
+            request, "expense_form.html", _form_context(db, expense, "Enter a valid amount, e.g. 50.000", form),
+            status_code=400,
+        )
+    try:
+        when = datetime.fromisoformat(occurred_at)
+    except ValueError:
+        return templates.TemplateResponse(
+            request, "expense_form.html", _form_context(db, expense, "Enter a valid date", form), status_code=400
+        )
+
+    if expense is None:
+        expense = Expense(source="manual")
+        db.add(expense)
+    new_cat = int(category_id) if category_id else None
+    if new_cat != expense.category_id:
+        expense.category_locked = new_cat is not None  # a hand-picked category wins over rules
+    expense.occurred_at = when
+    expense.amount = parsed_amount
+    expense.merchant = merchant.strip()
+    expense.description = description.strip()
+    expense.category_id = new_cat
+    db.commit()
+    return RedirectResponse(f"/?month={when:%Y-%m}", status_code=303)
+
+
+@app.post("/expenses/{expense_id}/delete")
+def delete_expense(expense_id: int, db: DB):
+    expense = db.get(Expense, expense_id)
+    if expense:
+        month = f"{expense.occurred_at:%Y-%m}"
+        db.delete(expense)
+        db.commit()
+        return RedirectResponse(f"/?month={month}", status_code=303)
+    return RedirectResponse("/", status_code=303)

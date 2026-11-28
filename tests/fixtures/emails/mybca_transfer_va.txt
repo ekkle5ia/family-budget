@@ -1,0 +1,28 @@
+Hello FAMILY MEMBER,
+
+You just made a transaction through myBCA.
+Here are the details of your transaction :
+
+Status	:	Successful
+Transaction Date	:	28 Nov 2026 11:20:08
+Transfer Type	:	Transfer to BCA Virtual Account
+Source of Fund	:	7105xxxx00
+BCA Virtual Account No.	:	39358000000000001
+Name	:	FAMILY MEMBER
+Company/Product Name	:	PT VISIONET INTERNASIONAL / OVO
+Pay Amount	:	IDR 500,000.00
+Total Payment	:	IDR 500,000.00
+Description	:	
+Reference No.	:	9527120261128112008000TVA0000000001
+
+Note(s):
+Fees Include VAT (if any)
+PT BANK CENTRAL ASIA TBK.
+MENARA BCA - JAKARTA PUSAT
+NPWP: 0013084496091000
+
+Please save this email as your transaction reference.
+If you do not recognize this transaction, immediately contact Halo BCA at 1500888.
+Best Regards,
+
+PT Bank Central Asia Tbk

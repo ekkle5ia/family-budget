@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Family Budget{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  {% if request.session.get("auth") %}
+  <header class="topbar">
+    <a href="/" class="brand">Family Budget</a>
+    <nav>
+      <a href="/">Expenses</a>
+      <a href="/expenses/new" class="btn btn-sm">+ Add</a>
+      <form method="post" action="/logout" class="inline"><button class="link">Log out</button></form>
+    </nav>
+  </header>
+  {% endif %}
+  <main class="container">{% block content %}{% endblock %}</main>
+</body>
+</html>
