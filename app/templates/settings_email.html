@@ -3,9 +3,9 @@
 {% block content %}
 {% include "settings_tabs.html" %}
 
-<section class="card">
-  <div class="row-between">
-    <h2>Gmail connection</h2>
+<section class="block">
+  <div class="block-head">
+    <span class="label">Gmail connection</span>
     {% if configured %}
     <form method="post" action="/settings/email/check"><button class="btn btn-sm">Check now</button></form>
     {% endif %}
@@ -30,7 +30,7 @@
 </section>
 
 {% if result %}
-<section class="card result {{ 'ok' if result.ok else 'bad' }}">
+<section class="block result {{ 'ok' if result.ok else 'bad' }}">
   {% if result.ok %}
     {% set e = result.expense %}
     <h2>{{ "Expense recorded" if result.created else "Already recorded. Nothing changed." }}</h2>
@@ -51,8 +51,8 @@
 </section>
 {% endif %}
 
-<section class="card">
-  <h2>Paste a myBCA notification</h2>
+<section class="block">
+  <div class="label" style="margin-bottom: 6px">Paste a myBCA notification</div>
   <p class="muted">Open the BCA email, select all of the text, copy it and paste it below. The same reference number is never recorded twice, so pasting an email again is safe.</p>
   <form method="post" action="/settings/import">
     <textarea name="body" rows="12" required placeholder="Hello …,&#10;You just made a transaction through myBCA.&#10;…"></textarea>
@@ -61,8 +61,8 @@
 </section>
 
 {% if log %}
-<section class="card">
-  <h2>Recent emails</h2>
+<section class="block">
+  <div class="label" style="margin-bottom: 6px">Recent emails</div>
   <p class="muted">Every BCA email the app has looked at, newest first.</p>
   <ul class="plain email-log">
     {% for e in log %}

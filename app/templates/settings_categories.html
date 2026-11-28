@@ -3,8 +3,8 @@
 {% block content %}
 {% include "settings_tabs.html" %}
 
-<section class="card">
-  <h2>Add a category</h2>
+<section class="block">
+  <div class="label" style="margin-bottom: 10px">Add a category</div>
   <form method="post" action="/settings/categories/add" class="cat-add">
     <input type="color" name="color" value="#0b63ce" aria-label="Colour">
     <input name="name" placeholder="e.g. Pets" required>
@@ -12,8 +12,8 @@
   </form>
 </section>
 
-<section class="card">
-  <h2>Categories</h2>
+<section class="block">
+  <div class="label" style="margin-bottom: 6px">Categories</div>
   <p class="muted"><strong>Not in totals</strong> keeps a category's expenses listed but leaves them out of totals and reports. Use it for things like moving money between your own accounts.
     <strong>Archive</strong> hides a category from pickers but keeps its history.</p>
   <ul class="plain cat-list">

@@ -1,15 +1,15 @@
 {% extends "base.html" %}
 {% block title %}Log in · Family Budget{% endblock %}
 {% block content %}
-<div class="card narrow">
-  <h1>Family Budget</h1>
-  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+<div class="login">
   <form method="post" action="/login">
+    <div class="brand" style="margin-bottom: 20px">FAMILY BUDGET</div>
+    {% if error %}<p class="error">{{ error }}</p>{% endif %}
     <input type="hidden" name="next" value="{{ next }}">
-    <label>Household password
+    <label><span class="label">Household password</span>
       <input type="password" name="password" autofocus required autocomplete="current-password">
     </label>
-    <button class="btn">Log in</button>
+    <button class="btn" style="width: 100%">Log in</button>
   </form>
 </div>
 {% endblock %}

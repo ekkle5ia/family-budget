@@ -32,23 +32,25 @@ def get_session() -> Iterator[Session]:
         yield session
 
 
+# Statement palette: the first five slots are validated for colour-blind separation in light and dark mode
+# (see colors.py); later categories are always shown with their name, never colour alone.
 DEFAULT_CATEGORIES = [
-    ("Groceries", "#2e7d32"),
-    ("Dining & Food Delivery", "#ef6c00"),
-    ("Transport", "#1565c0"),
-    ("Fuel & Parking", "#4527a0"),
-    ("Utilities", "#00838f"),
-    ("Bills & Subscriptions", "#6a1b9a"),
-    ("Shopping", "#c2185b"),
-    ("Health", "#d32f2f"),
-    ("Education", "#283593"),
-    ("Kids", "#f9a825"),
-    ("Household", "#5d4037"),
-    ("Entertainment", "#ad1457"),
-    ("Travel", "#0277bd"),
-    ("Gifts & Donations", "#558b2f"),
-    ("Transfers", "#546e7a"),
-    ("Other", "#757575"),
+    ("Household", "#2448e5"),
+    ("Groceries", "#f05a28"),
+    ("Dining & Food Delivery", "#00a383"),
+    ("Transport", "#e3a008"),
+    ("Transfers", "#8b3fd9"),
+    ("Utilities", "#ee7fac"),
+    ("Bills & Subscriptions", "#6a4ce2"),
+    ("Fuel & Parking", "#c46d00"),
+    ("Shopping", "#ec4647"),
+    ("Health", "#008a17"),
+    ("Education", "#257de0"),
+    ("Kids", "#f2a600"),
+    ("Entertainment", "#d6457e"),
+    ("Travel", "#0089a8"),
+    ("Gifts & Donations", "#5f8a00"),
+    ("Other", "#8a9099"),
 ]
 
 

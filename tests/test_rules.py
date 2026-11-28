@@ -50,7 +50,7 @@ def test_add_rule_applies_to_existing_but_not_hand_picked(authed):
     authed.post("/expenses/save", data={"occurred_at": "2026-11-27T10:00", "amount": "100000",
                                         "merchant": "VaultAutoMuseum Shop", "category_id": str(cat_id("Kids"))})
     page = authed.get("/settings/rules").text
-    assert "VaultAutoMuseum" in page and "Uncategorised merchants" in page
+    assert "VaultAutoMuseum" in page and "Needs a rule" in page
 
     r = authed.post("/settings/rules/add", data={"pattern": "vaultauto", "match_type": "contains",
                                                  "category_id": cat_id("Entertainment"), "apply_now": "1"})
@@ -104,12 +104,12 @@ def test_exclude_from_totals(authed):
     authed.post("/expenses/save", data={"occurred_at": "2026-11-28T11:20", "amount": "500000",
                                         "merchant": "PT VISIONET INTERNASIONAL / OVO"})
     authed.post("/expenses/save", data={"occurred_at": "2026-11-28T12:00", "amount": "75000", "merchant": "Superindo"})
-    assert "Rp 575.000" in authed.get("/?month=2026-11").text
+    assert '<span class="amt">575.000</span>' in authed.get("/?month=2026-11").text
     tid = cat_id("Transfers")
     authed.post(f"/settings/categories/{tid}/update", data={"name": "Transfers", "color": "#546e7a",
                                                            "exclude_from_totals": "1"})
     page = authed.get("/?month=2026-11").text
-    assert "Rp 75.000" in page.split("expense-list")[0] and "not in total" in page
+    assert '<span class="amt">75.000</span>' in page and "not in total" in page
 
 
 def test_category_add_duplicate_and_archive(authed):
@@ -135,6 +135,7 @@ def test_migration_adds_missing_column(client):
 def test_match_count_credits_winning_rule_only(authed):
     authed.post("/expenses/save", data={"occurred_at": "2026-11-26T12:40", "amount": "62000",
                                         "merchant": "GRABFOOD Bakmi GM"})
+    import re
     page = authed.get("/settings/rules").text
-    grab_row = page.split("&#34;GRAB&#34;")[-1] if "&#34;GRAB&#34;" in page else page.split("“GRAB”")[-1]
-    assert "0 past matches" in grab_row.split("</summary>")[0]
+    hits = dict(re.findall(r'<span class="pat">([^<]+)</span>.*?<span class="hits">(\d+)</span>', page, re.S))
+    assert hits["GRABFOOD"] == "1" and hits["GRAB"] == "0"

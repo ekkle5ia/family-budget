@@ -99,6 +99,34 @@ def expense_list(request: Request, db: DB, month: str | None = None, category: i
         .where(*filters, func.coalesce(Category.exclude_from_totals, False).is_(False))
     )
 
+    # Month breakdown by category (whole month, ignoring the list filter), top 5 + "Other".
+    month_filters = filters[:2]
+    rows = db.execute(
+        select(Category.id, Category.name, Category.color, func.sum(Expense.amount))
+        .select_from(Expense)
+        .outerjoin(Category, Expense.category_id == Category.id)
+        .where(*month_filters, func.coalesce(Category.exclude_from_totals, False).is_(False))
+        .group_by(Category.id)
+        .order_by(func.sum(Expense.amount).desc())
+    ).all()
+    month_total = sum(r[3] for r in rows) or 0
+    breakdown = [{"id": cid if cid is not None else 0, "name": name or "Uncategorised",
+                  "color": color or "#b9bec6", "amount": amt} for cid, name, color, amt in rows]
+    if len(breakdown) > 6:
+        rest = breakdown[5:]
+        breakdown = breakdown[:5] + [{"id": None, "name": f"Other ({len(rest)})", "color": "#b9bec6",
+                                      "amount": sum(b["amount"] for b in rest)}]
+    for b in breakdown:
+        b["pct"] = round(100 * b["amount"] / month_total) if month_total else 0
+        b["share"] = (b["amount"] / month_total) if month_total else 0
+
+    days: list[dict] = []
+    for e in expenses:
+        if not days or days[-1]["date"] != e.occurred_at.date():
+            days.append({"date": e.occurred_at.date(), "items": []})
+        days[-1]["items"].append(e)
+    email_count = sum(1 for e in expenses if e.source == "email")
+
     prev_m = f"{year - 1}-12" if mon == 1 else f"{year}-{mon - 1:02d}"
     next_m = f"{year + 1}-01" if mon == 12 else f"{year}-{mon + 1:02d}"
     return templates.TemplateResponse(
@@ -106,6 +134,9 @@ def expense_list(request: Request, db: DB, month: str | None = None, category: i
         "expenses.html",
         {
             "expenses": expenses,
+            "days": days,
+            "breakdown": breakdown,
+            "email_count": email_count,
             "total": total,
             "month": f"{year}-{mon:02d}",
             "month_label": date(year, mon, 1).strftime("%B %Y"),

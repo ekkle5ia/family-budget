@@ -1,32 +1,21 @@
 {% extends "base.html" %}
 {% block title %}Rules · Settings · Family Budget{% endblock %}
-{% macro cat_select(selected=None, name="category_id") -%}
-<select name="{{ name }}" required>
+{% macro cat_select(selected=None, label="Category") -%}
+<select name="category_id" required aria-label="{{ label }}">
   <option value="" disabled {% if not selected %}selected{% endif %}>Category…</option>
   {% for c in categories %}<option value="{{ c.id }}" {% if selected == c.id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
 </select>
 {%- endmacro %}
+{% macro how_select(selected="contains") -%}
+<select name="match_type" aria-label="Match type">{% for k, label in match_types.items() %}<option value="{{ k }}" {% if k == selected %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+{%- endmacro %}
 {% block content %}
 {% include "settings_tabs.html" %}
-
-<section class="card">
-  <h2>Add a rule</h2>
-  <p class="muted">When a new expense's merchant matches, it gets this category automatically. Matching ignores upper/lower case.</p>
-  <form method="post" action="/settings/rules/add" class="rule-form">
-    <span class="lead">If merchant</span>
-    <select name="match_type">{% for k, label in match_types.items() %}<option value="{{ k }}">{{ label }}</option>{% endfor %}</select>
-    <input name="pattern" placeholder="e.g. INDOMARET" required>
-    <span class="lead arrow-lead">→</span>
-    {{ cat_select() }}
-    <label class="check"><input type="checkbox" name="apply_now" value="1" checked> Also apply to existing expenses</label>
-    <button class="btn">Add rule</button>
-  </form>
-</section>
+{% set enabled_count = rules | selectattr("enabled") | list | length %}
 
 {% if uncategorised %}
-<section class="card">
-  <h2>Uncategorised merchants</h2>
-  <p class="muted">These merchants have uncategorised expenses and no rule yet. Pick a category to create a rule in one tap.</p>
+<section class="block block-tint">
+  <div class="label" style="margin-bottom: 6px">Needs a rule · {{ uncategorised|length }} merchant{{ "" if uncategorised|length == 1 else "s" }}</div>
   <ul class="plain">
     {% for m, n in uncategorised %}
     <li>
@@ -34,9 +23,8 @@
         <input type="hidden" name="pattern" value="{{ m }}">
         <input type="hidden" name="match_type" value="contains">
         <input type="hidden" name="apply_now" value="1">
-        <span class="merchant">{{ m }} <span class="muted">· {{ n }}×</span></span>
-        {{ cat_select() }}
-        <button class="btn btn-sm">Create rule</button>
+        <span class="merchant"><b>{{ m }}</b><span class="mono small muted">{{ n }} expense{{ "" if n == 1 else "s" }}</span></span>
+        <span class="controls">{{ cat_select(label="Category for " ~ m) }}<button class="btn btn-ghost">Create rule</button></span>
       </form>
     </li>
     {% endfor %}
@@ -44,58 +32,74 @@
 </section>
 {% endif %}
 
-<section class="card">
-  <div class="row-between">
-    <h2>Rules <span class="muted">({{ rules|length }})</span></h2>
-    <form method="post" action="/settings/rules/apply"><button class="btn btn-ghost btn-sm">Re-apply all rules</button></form>
-  </div>
-  <p class="muted">Checked top to bottom, and the first match wins. Put specific rules (e.g. "GRABFOOD") above general ones (e.g. "GRAB").</p>
+<div class="page-title">
+  <h1>Rules</h1>
+  <span class="mono small muted">{{ enabled_count }} active · first match wins</span>
+</div>
 
-  <form method="get" class="tester">
-    <input name="test" placeholder="Test a merchant name…" value="{{ test_result.merchant if test_result else '' }}">
-    <button class="btn btn-ghost btn-sm">Test</button>
+{% if rules %}
+<div class="rules-table">
+  <div class="rules-head label"><span>#</span><span>If merchant</span><span>Then</span><span style="text-align:right">Hits</span></div>
+  {% for r in rules %}
+  <details class="rules-row{{ '' if r.enabled else ' off' }}">
+    <summary>
+      <span class="n">{{ "%02d" % loop.index }}</span>
+      <span><span class="how">{{ match_types[r.match_type] }}{{ "" if r.enabled else " · off" }}</span><span class="pat">{{ r.pattern }}</span></span>
+      <span class="cat"><span class="sw" style="{{ r.category.color | catvars }}"></span>{{ r.category.name }}</span>
+      <span class="hits">{{ match_counts[r.id] }}</span>
+    </summary>
+    <div class="rule-edit">
+      <form method="post" action="/settings/rules/{{ r.id }}/update" class="rule-form">
+        {{ how_select(r.match_type) }}
+        <input name="pattern" value="{{ r.pattern }}" required class="mono" aria-label="Merchant text">
+        {{ cat_select(r.category_id) }}
+        <button class="btn btn-sm">Save</button>
+      </form>
+      <div class="rule-tools">
+        <form method="post" action="/settings/rules/{{ r.id }}/move"><input type="hidden" name="direction" value="up">
+          <button class="icon-btn icon-sm" {% if loop.first %}disabled{% endif %} aria-label="Move rule up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button></form>
+        <form method="post" action="/settings/rules/{{ r.id }}/move"><input type="hidden" name="direction" value="down">
+          <button class="icon-btn icon-sm" {% if loop.last %}disabled{% endif %} aria-label="Move rule down"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></form>
+        <form method="post" action="/settings/rules/{{ r.id }}/toggle"><button class="link">{{ "Turn off" if r.enabled else "Turn on" }}</button></form>
+        <form method="post" action="/settings/rules/{{ r.id }}/delete" onsubmit="return confirm('Delete this rule?')"><button class="link danger-inline">Delete</button></form>
+      </div>
+    </div>
+  </details>
+  {% endfor %}
+</div>
+{% else %}
+<p class="pad muted">No rules yet.</p>
+{% endif %}
+
+<div class="block" style="display: flex; justify-content: flex-end; border-bottom: 0">
+  <form method="post" action="/settings/rules/apply"><button class="btn btn-ghost btn-sm">Re-apply all rules to past expenses</button></form>
+</div>
+
+<section class="block" style="border-top: 1px solid var(--rule-strong)">
+  <form method="get" action="/settings/rules">
+    <label for="tester" class="label" style="margin-bottom: 6px">Test a merchant</label>
+    <div class="tester">
+      <input id="tester" name="test" placeholder="e.g. Indomaret Point Kemang" value="{{ test_result.merchant if test_result else '' }}">
+      <button class="btn btn-ghost">Test</button>
+    </div>
   </form>
   {% if test_result %}
   <p class="test-result">
-    {% if test_result.rule %}“{{ test_result.merchant }}” → <strong>{{ test_result.rule.category.name }}</strong>
-      <span class="muted">(rule: {{ match_types[test_result.rule.match_type] }} “{{ test_result.rule.pattern }}”)</span>
-    {% else %}“{{ test_result.merchant }}” matches no rule, so it stays <strong>Uncategorised</strong>.{% endif %}
+    {% if test_result.rule %}→ <strong>{{ test_result.rule.category.name }}</strong>
+      <span class="muted">via {{ match_types[test_result.rule.match_type] }} “{{ test_result.rule.pattern }}”</span>
+    {% else %}→ <strong>Uncategorised</strong> <span class="muted">· no rule matches “{{ test_result.merchant }}”</span>{% endif %}
   </p>
   {% endif %}
+</section>
 
-  {% if rules %}
-  <ol class="rule-list">
-    {% for r in rules %}
-    <li class="{{ '' if r.enabled else 'disabled' }}">
-      <div class="order">
-        <form method="post" action="/settings/rules/{{ r.id }}/move"><input type="hidden" name="direction" value="up">
-          <button class="icon" {% if loop.first %}disabled{% endif %} aria-label="Move up">▲</button></form>
-        <form method="post" action="/settings/rules/{{ r.id }}/move"><input type="hidden" name="direction" value="down">
-          <button class="icon" {% if loop.last %}disabled{% endif %} aria-label="Move down">▼</button></form>
-      </div>
-      <details class="rule-body">
-        <summary>
-          <span>merchant {{ match_types[r.match_type] }} <strong>“{{ r.pattern }}”</strong></span>
-          <span class="arrow">→</span>
-          <span class="pill"><span class="dot" style="background: {{ r.category.color }}"></span>{{ r.category.name }}</span>
-          <span class="muted small">{{ match_counts[r.id] }} past match{{ "" if match_counts[r.id] == 1 else "es" }}{% if not r.enabled %} · off{% endif %}</span>
-        </summary>
-        <form method="post" action="/settings/rules/{{ r.id }}/update" class="rule-form edit">
-          <select name="match_type">{% for k, label in match_types.items() %}<option value="{{ k }}" {% if k == r.match_type %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
-          <input name="pattern" value="{{ r.pattern }}" required>
-          {{ cat_select(r.category_id) }}
-          <button class="btn btn-sm">Save</button>
-        </form>
-        <div class="rule-actions">
-          <form method="post" action="/settings/rules/{{ r.id }}/toggle"><button class="link">{{ "Turn off" if r.enabled else "Turn on" }}</button></form>
-          <form method="post" action="/settings/rules/{{ r.id }}/delete" onsubmit="return confirm('Delete this rule?')"><button class="link danger-inline">Delete</button></form>
-        </div>
-      </details>
-    </li>
-    {% endfor %}
-  </ol>
-  {% else %}
-  <p class="muted">No rules yet.</p>
-  {% endif %}
+<section class="block">
+  <div class="label" style="margin-bottom: 10px">New rule</div>
+  <form method="post" action="/settings/rules/add" class="rule-form">
+    {{ how_select() }}
+    <input name="pattern" placeholder="Merchant text, e.g. INDOMARET" required class="mono" aria-label="Merchant text">
+    {{ cat_select() }}
+    <label class="check"><input type="checkbox" name="apply_now" value="1" checked> Also apply to existing expenses</label>
+    <button class="btn">Add rule</button>
+  </form>
 </section>
 {% endblock %}

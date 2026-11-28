@@ -24,7 +24,7 @@ def test_add_edit_delete_expense(authed):
     assert r.status_code == 303 and r.headers["location"] == "/?month=2026-11"
 
     page = authed.get("/?month=2026-11").text
-    assert "Indomaret" in page and "Rp 75.500" in page
+    assert "Indomaret" in page and '<span class="amt">75.500</span>' in page
 
     from app.db import SessionLocal
     from app.models import Expense
@@ -34,7 +34,7 @@ def test_add_edit_delete_expense(authed):
 
     authed.post("/expenses/save", data={"expense_id": str(e.id), "occurred_at": "2026-11-28T12:30",
                                         "amount": "80000", "merchant": "Indomaret Point"})
-    assert "Rp 80.000" in authed.get("/?month=2026-11").text
+    assert '<span class="amt">80.000</span>' in authed.get("/?month=2026-11").text
 
     authed.post(f"/expenses/{e.id}/delete")
     assert "No expenses recorded" in authed.get("/?month=2026-11").text

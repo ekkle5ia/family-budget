@@ -1,51 +1,71 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="month-nav">
-  <a href="/?month={{ prev_m }}" class="btn btn-ghost" aria-label="Previous month">‹</a>
-  <h1>{{ month_label }}</h1>
-  <a href="/?month={{ next_m }}" class="btn btn-ghost" aria-label="Next month">›</a>
+<div class="month-bar">
+  <a href="/?month={{ prev_m }}" class="icon-btn" aria-label="Previous month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></a>
+  <span class="month">{{ month_label }}</span>
+  <a href="/?month={{ next_m }}" class="icon-btn" aria-label="Next month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
 </div>
 
-<div class="summary card">
-  <span class="muted">Total spent</span>
-  <strong class="big">{{ total | rupiah }}</strong>
-  <span class="muted">{{ expenses|length }} expense{{ "" if expenses|length == 1 else "s" }}</span>
-</div>
+<section class="block">
+  <div class="label">Spent in {{ month_label.split(" ")[0] }}{% if selected_category is not none %} · filtered{% endif %}</div>
+  <div class="total"><span class="cur">Rp</span><span class="amt">{{ total | num }}</span></div>
+  <div class="muted">{{ expenses|length }} expense{{ "" if expenses|length == 1 else "s" }}{% if email_count %} · {{ email_count }} read from BCA emails{% endif %}</div>
 
-<form method="get" class="filters">
-  <input type="hidden" name="month" value="{{ month }}">
-  <select name="category" onchange="this.form.submit()">
-    <option value="">All categories</option>
-    <option value="0" {% if selected_category == 0 %}selected{% endif %}>Uncategorised</option>
-    {% for c in categories %}
-    <option value="{{ c.id }}" {% if selected_category == c.id %}selected{% endif %}>{{ c.name }}</option>
+  {% if breakdown %}
+  <div class="segbar" role="img" aria-label="Spending by category: {% for b in breakdown %}{{ b.name }} {{ b.pct }}%{{ ', ' if not loop.last }}{% endfor %}">
+    {% for b in breakdown %}<span class="sw" style="{{ b.color | catvars }}; flex: {{ '%.4f' % b.share }}"></span>{% endfor %}
+  </div>
+  <div class="legend">
+    {% for b in breakdown %}
+    {% if b.id is not none %}<a class="legend-row" href="/?month={{ month }}&amp;category={{ b.id }}">{% else %}<div class="legend-row">{% endif %}
+      <span class="sw" style="{{ b.color | catvars }}"></span>
+      <span class="name">{{ b.name }}</span>
+      <span class="pct">{{ b.pct }}%</span>
+      <span class="val">{{ b.amount | num }}</span>
+    {% if b.id is not none %}</a>{% else %}</div>{% endif %}
     {% endfor %}
-  </select>
-</form>
+  </div>
+  {% endif %}
+</section>
 
-{% if expenses %}
-<ul class="expense-list">
-  {% for e in expenses %}
-  <li>
-    <a href="/expenses/{{ e.id }}" class="expense-row">
-      <span class="dot" style="background: {{ e.category.color if e.category else 'var(--border)' }}"></span>
-      <span class="main">
-        <span class="merchant">{{ e.merchant or e.description or "(no merchant)" }}</span>
-        <span class="meta">
-          {{ e.occurred_at.strftime("%d %b, %H:%M") }} ·
-          {{ e.category.name if e.category else "Uncategorised" }}
-          {% if e.source == "email" %}<span class="tag">BCA</span>{% endif %}
-          {% if e.category and e.category.exclude_from_totals %}<span class="tag">not in total</span>{% endif %}
-        </span>
+<div class="ledger-head">
+  <span class="label">Ledger</span>
+  <form method="get">
+    <input type="hidden" name="month" value="{{ month }}">
+    <label class="sr-only" for="cat-filter">Filter by category</label>
+    <select name="category" id="cat-filter" onchange="this.form.submit()">
+      <option value="">All categories</option>
+      <option value="0" {% if selected_category == 0 %}selected{% endif %}>Uncategorised</option>
+      {% for c in categories %}
+      <option value="{{ c.id }}" {% if selected_category == c.id %}selected{% endif %}>{{ c.name }}</option>
+      {% endfor %}
+    </select>
+    <noscript><button class="btn btn-sm btn-ghost">Filter</button></noscript>
+  </form>
+</div>
+
+{% if days %}
+  {% for d in days %}
+  <div class="day"><span>{{ d.date.strftime("%a %d %b") }}</span><span>{{ d["items"] | sum(attribute="amount") | num }}</span></div>
+  {% for e in d["items"] %}
+  {% set excluded = e.category and e.category.exclude_from_totals %}
+  <a href="/expenses/{{ e.id }}" class="row{{ ' excluded' if excluded }}">
+    <span class="time">{{ e.occurred_at.strftime("%H:%M") }}</span>
+    <span class="who">
+      <b>{{ e.merchant or e.description or "(no merchant)" }}</b>
+      <span>
+        {% if e.category %}<span class="sw" style="{{ e.category.color | catvars }}"></span>{{ e.category.name }}{% else %}<span class="tag tag-warn">Uncategorised</span>{% endif %}
+        · {{ {"qris": "QRIS", "va_payment": "Virtual account", "transfer": "Transfer"}.get(e.email_kind, "BCA email") if e.source == "email" else "entered by hand" }}
+        {% if excluded %}<span class="tag">not in total</span>{% endif %}
       </span>
-      <span class="amount">{{ e.amount | rupiah }}</span>
-    </a>
-  </li>
+    </span>
+    <span class="val">{{ e.amount | num }}</span>
+  </a>
   {% endfor %}
-</ul>
+  {% endfor %}
 {% else %}
-<div class="empty card">
-  <p>No expenses recorded for {{ month_label }}.</p>
+<div class="empty">
+  <p class="muted">No expenses recorded for {{ month_label }}{% if selected_category is not none %} in this category{% endif %}.</p>
   <a href="/expenses/new" class="btn">Add an expense</a>
 </div>
 {% endif %}

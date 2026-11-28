@@ -2,38 +2,37 @@
 {% block title %}{{ "Edit" if expense else "Add" }} expense · Family Budget{% endblock %}
 {% block content %}
 {% set e = expense %}
-<div class="card narrow">
-  <h1>{{ "Edit expense" if e else "Add expense" }}</h1>
-  {% if e and e.source == "email" %}<p class="muted">Recorded automatically from a BCA {{ e.email_kind or "" }} email.</p>{% endif %}
+<div class="page-title"><h1>{{ "Edit expense" if e else "New expense" }}</h1>
+  {% if e and e.source == "email" %}<span class="tag">From BCA email</span>{% endif %}</div>
+<div class="block narrow" style="border-bottom:0; padding-top: 4px">
   {% if error %}<p class="error">{{ error }}</p>{% endif %}
   <form method="post" action="/expenses/save">
     {% if e %}<input type="hidden" name="expense_id" value="{{ e.id }}">{% endif %}
-    <label>Amount (Rp)
-      <input name="amount" inputmode="numeric" required placeholder="50.000"
-             value="{{ form.amount if form.amount is defined else ('{:,}'.format(e.amount).replace(',', '.') if e else '') }}">
+    <label><span class="label">Amount (Rp)</span>
+      <input name="amount" class="amount-input" inputmode="numeric" required placeholder="50.000" autocomplete="off"
+             value="{{ form.amount if form.amount is defined else (e.amount | num if e else '') }}">
     </label>
-    <label>Merchant
+    <label><span class="label">Merchant</span>
       <input name="merchant" placeholder="e.g. Indomaret" value="{{ form.merchant if form.merchant is defined else (e.merchant if e else '') }}">
     </label>
-    <label>Category
+    <label><span class="label">Category</span>
       {% set cur = (form.category_id|string) if form.category_id is defined else ((e.category_id|string) if e and e.category_id else '') %}
       <select name="category_id">
-        <option value="">Uncategorised</option>
+        <option value="">Uncategorised (let rules decide)</option>
         {% for c in categories %}
         <option value="{{ c.id }}" {% if cur == c.id|string %}selected{% endif %}>{{ c.name }}</option>
         {% endfor %}
       </select>
     </label>
-    <label class="check">
+    <label class="check" style="margin: -8px 0 12px">
       <input type="checkbox" name="remember" value="1">
-      Always use this category for this merchant <span class="muted">(creates a rule)</span>
+      Always use this category for this merchant
     </label>
-    <label>Date &amp; time
-      <input type="datetime-local" name="occurred_at" required
-             value="{{ form.occurred_at if form.occurred_at is defined else (e.occurred_at.strftime('%Y-%m-%dT%H:%M') if e else '') }}"
-             id="occurred_at">
+    <label><span class="label">Date &amp; time</span>
+      <input type="datetime-local" name="occurred_at" required id="occurred_at" class="mono"
+             value="{{ form.occurred_at if form.occurred_at is defined else (e.occurred_at.strftime('%Y-%m-%dT%H:%M') if e else '') }}">
     </label>
-    <label>Note
+    <label><span class="label">Note</span>
       <textarea name="description" rows="2">{{ form.description if form.description is defined else (e.description if e else '') }}</textarea>
     </label>
     <div class="actions">
@@ -42,16 +41,15 @@
     </div>
   </form>
   {% if e %}
-  <form method="post" action="/expenses/{{ e.id }}/delete" onsubmit="return confirm('Delete this expense?')">
+  <form method="post" action="/expenses/{{ e.id }}/delete" onsubmit="return confirm('Delete this expense?')" style="margin-top: 16px">
     <button class="link danger">Delete expense</button>
   </form>
   {% endif %}
 </div>
 {% if not e %}
 <script>
-  // Default new expenses to "now" in the browser's local time.
-  const f = document.getElementById("occurred_at");
-  if (!f.value) { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); f.value = d.toISOString().slice(0, 16); }
+  var f = document.getElementById("occurred_at");
+  if (!f.value) { var d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); f.value = d.toISOString().slice(0, 16); }
 </script>
 {% endif %}
 {% endblock %}
