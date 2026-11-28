@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import config
+from . import config, mail_poller
 from .auth import check_password, require_login
 from .db import get_session, init_db
 from .formatting import parse_rupiah
@@ -26,7 +26,9 @@ BASE = Path(__file__).parent
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     init_db()
+    mail_poller.start()
     yield
+    mail_poller.stop()
 
 
 app = FastAPI(title="Family Budget", lifespan=lifespan)

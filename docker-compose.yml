@@ -8,6 +8,12 @@ services:
     environment:
       APP_PASSWORD: "change-this-household-password"
       TZ: Asia/Jakarta
+      # Gmail account that receives the myBCA notifications
+      IMAP_USER: "your.personal.address@gmail.com"
+      IMAP_PASSWORD: "xxxx xxxx xxxx xxxx"   # Google app password, not your normal password
+      ALLOWED_SENDERS: "bca@bca.co.id"
+      IMPORT_SINCE: "2026-11-25"
+      POLL_MINUTES: "5"
     volumes:
       - /mnt/user/appdata/family-budget:/data
     restart: unless-stopped

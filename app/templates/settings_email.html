@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Email · Settings · Family Budget{% endblock %}
+{% block content %}
+{% include "settings_tabs.html" %}
+
+<section class="card">
+  <div class="row-between">
+    <h2>Gmail connection</h2>
+    {% if configured %}
+    <form method="post" action="/settings/email/check"><button class="btn btn-sm">Check now</button></form>
+    {% endif %}
+  </div>
+  {% if not configured %}
+    <p class="error">Not connected yet.</p>
+    <p class="muted">Set <code>IMAP_USER</code> (your Gmail address) and <code>IMAP_PASSWORD</code> (a Google app password) in the container settings on Unraid, then restart the container.</p>
+  {% else %}
+    <dl class="kv">
+      <dt>Account</dt><dd>{{ cfg.user }}</dd>
+      <dt>Reads emails from</dt><dd>{{ cfg.senders }}{% if cfg.auth %} <span class="muted">(must pass Gmail's authenticity check)</span>{% endif %}</dd>
+      <dt>Since</dt><dd>{{ cfg.since }}, checked every {{ cfg.every }} min</dd>
+      <dt>Last check</dt><dd>
+        {% if poller.running %}Running now…
+        {% elif poller.last_run %}{{ poller.last_run.strftime("%d %b %Y, %H:%M") }}
+          {% if poller.last_counts %}<span class="muted">· {% for k, v in poller.last_counts.items() if k != "seen" %}{{ v }} {{ k }}{{ ", " if not loop.last }}{% endfor %}</span>{% endif %}
+        {% else %}Not yet{% endif %}
+      </dd>
+    </dl>
+    {% if poller.last_error %}<p class="error">{{ poller.last_error }}</p>{% endif %}
+  {% endif %}
+</section>
+
+{% if result %}
+<section class="card result {{ 'ok' if result.ok else 'bad' }}">
+  {% if result.ok %}
+    {% set e = result.expense %}
+    <h2>{{ "Expense recorded" if result.created else "Already recorded. Nothing changed." }}</h2>
+    <dl class="kv">
+      <dt>Merchant</dt><dd>{{ e.merchant }}</dd>
+      <dt>Amount</dt><dd>{{ e.amount | rupiah }}</dd>
+      <dt>Date</dt><dd>{{ e.occurred_at.strftime("%d %b %Y, %H:%M") }}</dd>
+      <dt>Type</dt><dd>{{ {"qris": "QRIS payment", "va_payment": "Virtual account payment", "transfer": "Transfer"}.get(e.email_kind, e.email_kind) }}</dd>
+      <dt>Category</dt><dd>{{ e.category.name if e.category else "Uncategorised" }}</dd>
+      {% if e.description %}<dt>Note</dt><dd>{{ e.description }}</dd>{% endif %}
+    </dl>
+    <a href="/expenses/{{ e.id }}" class="btn btn-sm btn-ghost">Edit this expense</a>
+  {% else %}
+    <h2>Couldn't read that email</h2>
+    <p class="muted">{{ result.error }}</p>
+    <p class="muted">Only English myBCA notifications are supported so far: QRIS payments, virtual-account payments and transfers. If this was one of those, the format may have changed. Please share the email (masked) so the parser can be updated.</p>
+  {% endif %}
+</section>
+{% endif %}
+
+<section class="card">
+  <h2>Paste a myBCA notification</h2>
+  <p class="muted">Open the BCA email, select all of the text, copy it and paste it below. The same reference number is never recorded twice, so pasting an email again is safe.</p>
+  <form method="post" action="/settings/import">
+    <textarea name="body" rows="12" required placeholder="Hello …,&#10;You just made a transaction through myBCA.&#10;…"></textarea>
+    <button class="btn" style="margin-top:10px">Read email</button>
+  </form>
+</section>
+
+{% if log %}
+<section class="card">
+  <h2>Recent emails</h2>
+  <p class="muted">Every BCA email the app has looked at, newest first.</p>
+  <ul class="plain email-log">
+    {% for e in log %}
+    <li>
+      <span class="badge badge-{{ e.status }}">{{ e.status }}</span>
+      <span class="main">
+        <span>{% if e.expense_id %}<a href="/expenses/{{ e.expense_id }}">{{ e.detail }}</a>{% else %}{{ e.detail }}{% endif %}</span>
+        <span class="meta">{{ e.subject or "(no subject)" }}{% if e.received_at %} · {{ e.received_at.strftime("%d %b, %H:%M") }}{% endif %}</span>
+      </span>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}

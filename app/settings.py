@@ -201,11 +201,44 @@ def _404():
     raise HTTPException(404)
 
 
-# ---------- paste-an-email import ----------
+# ---------- email: Gmail status, log, and paste import ----------
 
-@router.get("/import", response_class=HTMLResponse)
-def import_page(request: Request):
-    return templates.TemplateResponse(request, "settings_import.html", {"tab": "import", "result": None})
+def _email_context(db: Session, result=None) -> dict:
+    from . import config, mail_poller
+    from .models import ProcessedEmail
+
+    log_rows = list(db.scalars(select(ProcessedEmail).order_by(ProcessedEmail.id.desc()).limit(40)))
+    return {
+        "tab": "email", "result": result, "log": log_rows, "poller": mail_poller.status,
+        "configured": mail_poller.is_configured(),
+        "cfg": {"user": config.IMAP_USER, "senders": ", ".join(sorted(config.ALLOWED_SENDERS)),
+                "since": config.IMPORT_SINCE, "every": config.POLL_MINUTES, "auth": config.REQUIRE_EMAIL_AUTH},
+    }
+
+
+@router.get("/email", response_class=HTMLResponse)
+def email_page(request: Request, db: DB):
+    return templates.TemplateResponse(request, "settings_email.html", _email_context(db))
+
+
+@router.post("/email/check")
+def email_check(request: Request):
+    from . import mail_poller
+
+    counts = mail_poller.poll_once()
+    if mail_poller.status["last_error"]:
+        flash(request, mail_poller.status["last_error"], "error")
+    elif counts.get("busy"):
+        flash(request, "A check is already running. Try again in a moment.")
+    else:
+        new = counts.get("imported", 0)
+        flash(request, f"Checked Gmail. {new} new expense(s) recorded." if new else "Checked Gmail. No new BCA emails.")
+    return _back("/settings/email")
+
+
+@router.get("/import")
+def import_page():
+    return _back("/settings/email")
 
 
 @router.post("/import", response_class=HTMLResponse)
@@ -221,4 +254,4 @@ def import_email(request: Request, db: DB, body: Annotated[str, Form()]):
     else:
         expense, created = record_parsed(db, parsed)
         result = {"ok": True, "created": created, "expense": expense}
-    return templates.TemplateResponse(request, "settings_import.html", {"tab": "import", "result": result})
+    return templates.TemplateResponse(request, "settings_email.html", _email_context(db, result))

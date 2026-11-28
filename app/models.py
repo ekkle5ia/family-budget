@@ -52,3 +52,18 @@ class Rule(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
     category: Mapped[Category] = relationship(lazy="joined")
+
+
+class ProcessedEmail(Base):
+    """Log of every bank email the poller has looked at, so each is handled exactly once."""
+    __tablename__ = "processed_emails"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    message_id: Mapped[str] = mapped_column(String(300), unique=True)
+    received_at: Mapped[datetime | None] = mapped_column(DateTime)
+    subject: Mapped[str] = mapped_column(String(300), default="")
+    # imported | duplicate | skipped | rejected | error
+    status: Mapped[str] = mapped_column(String(20))
+    detail: Mapped[str] = mapped_column(Text, default="")
+    expense_id: Mapped[int | None] = mapped_column(ForeignKey("expenses.id", ondelete="SET NULL"))
+    processed_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

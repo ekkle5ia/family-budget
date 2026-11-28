@@ -29,3 +29,17 @@ def _load_secret_key() -> str:
 
 
 SECRET_KEY = _load_secret_key()
+
+
+# ---- Gmail / IMAP (Step 5) ----
+IMAP_HOST = os.environ.get("IMAP_HOST", "imap.gmail.com")
+IMAP_USER = os.environ.get("IMAP_USER", "")
+IMAP_PASSWORD = os.environ.get("IMAP_PASSWORD", "").replace(" ", "")  # Google shows app passwords in groups of 4
+# Folder to search. Empty = auto-detect Gmail's "All Mail" (works whatever language Gmail is set to),
+# so emails that a filter archived or labelled are still found.
+IMAP_FOLDER = os.environ.get("IMAP_FOLDER", "")
+ALLOWED_SENDERS = {s.strip().lower() for s in os.environ.get("ALLOWED_SENDERS", "bca@bca.co.id").split(",") if s.strip()}
+IMPORT_SINCE = os.environ.get("IMPORT_SINCE", "2026-11-25")  # first run imports emails from this date
+POLL_MINUTES = max(1, int(os.environ.get("POLL_MINUTES", "5")))
+# Require Gmail's DKIM/DMARC verdict to confirm the email really came from the sender's domain.
+REQUIRE_EMAIL_AUTH = os.environ.get("REQUIRE_EMAIL_AUTH", "true").lower() not in ("0", "false", "no")
