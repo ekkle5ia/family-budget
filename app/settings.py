@@ -199,3 +199,26 @@ def update_category(
 
 def _404():
     raise HTTPException(404)
+
+
+# ---------- paste-an-email import ----------
+
+@router.get("/import", response_class=HTMLResponse)
+def import_page(request: Request):
+    return templates.TemplateResponse(request, "settings_import.html", {"tab": "import", "result": None})
+
+
+@router.post("/import", response_class=HTMLResponse)
+def import_email(request: Request, db: DB, body: Annotated[str, Form()]):
+    from .bca_parser import NotATransaction, parse_mybca_email
+    from .ingest import record_parsed
+
+    is_html = "<td" in body.lower() or "<table" in body.lower()
+    try:
+        parsed = parse_mybca_email(body, is_html=is_html)
+    except (NotATransaction, ValueError) as exc:
+        result = {"ok": False, "error": str(exc)}
+    else:
+        expense, created = record_parsed(db, parsed)
+        result = {"ok": True, "created": created, "expense": expense}
+    return templates.TemplateResponse(request, "settings_import.html", {"tab": "import", "result": result})

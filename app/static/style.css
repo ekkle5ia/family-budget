@@ -115,3 +115,8 @@ input[type=color] { width: 44px; height: 40px; padding: 2px; margin: 0; flex: no
   .brand { font-size: .95rem; white-space: nowrap; }
 }
 @media (max-width: 480px) { .topbar nav a[href="/"] { display: none; } }  /* brand already links home */
+.result.ok { border-left: 4px solid #2e7d32; }
+.result.bad { border-left: 4px solid var(--danger); }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 8px 0 14px; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }

@@ -1,0 +1,27 @@
+Hello FAMILY MEMBER,
+You just made a transaction through myBCA.
+Here are the details of your transaction :
+
+Status	:	Successful
+Transaction Date	:	25 Nov 2026 10:31:54
+Transfer Type	:	Transfer to BANK BRI
+Source of Fund	:	7105xxxx00
+Beneficiary Account		
+  Beneficiary Name	:	HOUSEHOLD HELPER
+  Beneficiary Bank	:	BANK BRI
+  Beneficiary Account No.	:	000000000000000
+Amount	:	IDR 7,300,000.00
+Fee	:	IDR 2,500.00
+Transfer Method	:	BI FAST
+Remarks	:	Nov gaji
+Transaction Purpose	:	Purchase
+Reference No.	:	20261125CENAIDJA00000000003
+The funds will be effective in the destination account after the transfer of funds has been successfully forwarded by Bank Indonesia (BI) to the beneficiary bank.
+Check the destination account to ensure the success of the fund transfer.
+
+Note(s):
+Fees are VAT inclusive (If any)
+PT BANK CENTRAL ASIA TBK.
+MENARA BCA - CENTRAL JAKARTA
+NPWP: 0013084496091000
+Best Regards,
