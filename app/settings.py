@@ -1,0 +1,201 @@
+"""Settings screen: categorisation rules and categories."""
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi.responses import HTMLResponse, RedirectResponse
+from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from .db import get_session
+from .models import Category, Expense, Rule
+from .rules import (MATCH_TYPES, apply_rules_to_all, normalize, next_position, ordered_rules, rule_matches)
+from .templating import templates
+
+router = APIRouter(prefix="/settings")
+DB = Annotated[Session, Depends(get_session)]
+
+
+def flash(request: Request, msg: str, kind: str = "ok") -> None:
+    request.session["flash"] = {"msg": msg, "kind": kind}
+
+
+def _back(path: str = "/settings/rules") -> RedirectResponse:
+    return RedirectResponse(path, status_code=303)
+
+
+@router.get("")
+def settings_home():
+    return _back()
+
+
+# ---------- rules ----------
+
+@router.get("/rules", response_class=HTMLResponse)
+def rules_page(request: Request, db: DB, test: str = ""):
+    rules = ordered_rules(db, enabled_only=False)
+    categories = list(db.scalars(select(Category).where(Category.archived.is_(False)).order_by(Category.name)))
+
+    # Distinct merchants with counts, used for "N past expenses match" and the uncategorised list.
+    merchant_rows = db.execute(
+        select(Expense.merchant, func.count(), func.max(Expense.category_id.is_(None)))
+        .where(Expense.merchant != "")
+        .group_by(Expense.merchant)
+    ).all()
+    enabled = [r for r in rules if r.enabled]
+    # Credit each merchant to the rule that actually wins (first enabled match), so a general rule
+    # like "GRAB" doesn't claim expenses that "GRABFOOD" above it categorises. Disabled rules show
+    # what they *would* match.
+    match_counts = {r.id: 0 for r in rules}
+    for m, n, _ in merchant_rows:
+        if winner := next((r for r in enabled if rule_matches(r, m)), None):
+            match_counts[winner.id] += n
+        for r in rules:
+            if not r.enabled and rule_matches(r, m):
+                match_counts[r.id] += n
+
+    uncategorised = sorted(
+        ((m, n) for m, n, has_uncat in merchant_rows
+         if has_uncat and not any(rule_matches(r, m) for r in enabled)),
+        key=lambda x: -x[1],
+    )[:15]
+
+    test_result = None
+    if test:
+        hit = next((r for r in enabled if rule_matches(r, test)), None)
+        test_result = {"merchant": test, "rule": hit}
+
+    return templates.TemplateResponse(request, "settings_rules.html", {
+        "tab": "rules", "rules": rules, "categories": categories, "match_types": MATCH_TYPES,
+        "match_counts": match_counts, "uncategorised": uncategorised, "test_result": test_result,
+    })
+
+
+def _validate_rule(db: Session, pattern: str, match_type: str, category_id: int) -> str | None:
+    if not normalize(pattern):
+        return "Pattern can't be empty."
+    if match_type not in MATCH_TYPES:
+        return "Unknown match type."
+    if not db.get(Category, category_id):
+        return "Pick a category."
+    return None
+
+
+@router.post("/rules/add")
+def add_rule(
+    request: Request, db: DB,
+    pattern: Annotated[str, Form()], category_id: Annotated[int, Form()],
+    match_type: Annotated[str, Form()] = "contains", apply_now: Annotated[str, Form()] = "",
+):
+    if err := _validate_rule(db, pattern, match_type, category_id):
+        flash(request, err, "error")
+        return _back()
+    db.add(Rule(pattern=pattern.strip(), match_type=match_type, category_id=category_id, position=next_position(db)))
+    db.commit()
+    msg = f'Rule added: merchant {MATCH_TYPES[match_type]} "{pattern.strip()}".'
+    if apply_now:
+        msg += f" Re-categorised {apply_rules_to_all(db)} existing expense(s)."
+    flash(request, msg)
+    return _back()
+
+
+@router.post("/rules/{rule_id}/update")
+def update_rule(
+    request: Request, rule_id: int, db: DB,
+    pattern: Annotated[str, Form()], category_id: Annotated[int, Form()], match_type: Annotated[str, Form()],
+):
+    rule = db.get(Rule, rule_id) or _404()
+    if err := _validate_rule(db, pattern, match_type, category_id):
+        flash(request, err, "error")
+        return _back()
+    rule.pattern, rule.match_type, rule.category_id = pattern.strip(), match_type, category_id
+    db.commit()
+    flash(request, "Rule updated.")
+    return _back()
+
+
+@router.post("/rules/{rule_id}/move")
+def move_rule(rule_id: int, db: DB, direction: Annotated[str, Form()]):
+    rules = ordered_rules(db, enabled_only=False)
+    idx = next((i for i, r in enumerate(rules) if r.id == rule_id), None)
+    if idx is None:
+        _404()
+    swap = idx - 1 if direction == "up" else idx + 1
+    if 0 <= swap < len(rules):
+        rules[idx], rules[swap] = rules[swap], rules[idx]
+        for pos, r in enumerate(rules, start=1):  # renumber so positions stay unique
+            r.position = pos
+        db.commit()
+    return _back()
+
+
+@router.post("/rules/{rule_id}/toggle")
+def toggle_rule(rule_id: int, db: DB):
+    rule = db.get(Rule, rule_id) or _404()
+    rule.enabled = not rule.enabled
+    db.commit()
+    return _back()
+
+
+@router.post("/rules/{rule_id}/delete")
+def delete_rule(request: Request, rule_id: int, db: DB):
+    rule = db.get(Rule, rule_id) or _404()
+    db.delete(rule)
+    db.commit()
+    flash(request, f'Deleted rule "{rule.pattern}". Existing expenses keep their category.')
+    return _back()
+
+
+@router.post("/rules/apply")
+def apply_rules(request: Request, db: DB):
+    n = apply_rules_to_all(db)
+    flash(request, f"Rules applied. {n} expense(s) re-categorised (hand-picked categories were left alone).")
+    return _back()
+
+
+# ---------- categories ----------
+
+@router.get("/categories", response_class=HTMLResponse)
+def categories_page(request: Request, db: DB):
+    cats = list(db.scalars(select(Category).order_by(Category.archived, Category.name)))
+    counts = dict(db.execute(select(Expense.category_id, func.count()).group_by(Expense.category_id)).all())
+    return templates.TemplateResponse(request, "settings_categories.html", {
+        "tab": "categories", "categories": cats, "counts": counts,
+    })
+
+
+@router.post("/categories/add")
+def add_category(request: Request, db: DB, name: Annotated[str, Form()], color: Annotated[str, Form()] = "#757575"):
+    if not name.strip():
+        flash(request, "Name can't be empty.", "error")
+        return _back("/settings/categories")
+    db.add(Category(name=name.strip(), color=color))
+    try:
+        db.commit()
+        flash(request, f'Category "{name.strip()}" added.')
+    except IntegrityError:
+        db.rollback()
+        flash(request, f'A category called "{name.strip()}" already exists.', "error")
+    return _back("/settings/categories")
+
+
+@router.post("/categories/{cat_id}/update")
+def update_category(
+    request: Request, cat_id: int, db: DB,
+    name: Annotated[str, Form()], color: Annotated[str, Form()],
+    exclude_from_totals: Annotated[str, Form()] = "", archived: Annotated[str, Form()] = "",
+):
+    cat = db.get(Category, cat_id) or _404()
+    cat.name, cat.color = name.strip() or cat.name, color
+    cat.exclude_from_totals, cat.archived = bool(exclude_from_totals), bool(archived)
+    try:
+        db.commit()
+        flash(request, f'Saved "{cat.name}".')
+    except IntegrityError:
+        db.rollback()
+        flash(request, "Another category already has that name.", "error")
+    return _back("/settings/categories")
+
+
+def _404():
+    raise HTTPException(404)

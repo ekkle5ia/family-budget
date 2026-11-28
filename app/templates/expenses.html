@@ -35,6 +35,7 @@
           {{ e.occurred_at.strftime("%d %b, %H:%M") }} ·
           {{ e.category.name if e.category else "Uncategorised" }}
           {% if e.source == "email" %}<span class="tag">BCA</span>{% endif %}
+          {% if e.category and e.category.exclude_from_totals %}<span class="tag">not in total</span>{% endif %}
         </span>
       </span>
       <span class="amount">{{ e.amount | rupiah }}</span>

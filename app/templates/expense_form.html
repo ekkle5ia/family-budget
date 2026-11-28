@@ -24,6 +24,10 @@
         {% endfor %}
       </select>
     </label>
+    <label class="check">
+      <input type="checkbox" name="remember" value="1">
+      Always use this category for this merchant <span class="muted">(creates a rule)</span>
+    </label>
     <label>Date &amp; time
       <input type="datetime-local" name="occurred_at" required
              value="{{ form.occurred_at if form.occurred_at is defined else (e.occurred_at.strftime('%Y-%m-%dT%H:%M') if e else '') }}"

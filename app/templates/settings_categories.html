@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Categories · Settings · Family Budget{% endblock %}
+{% block content %}
+{% include "settings_tabs.html" %}
+
+<section class="card">
+  <h2>Add a category</h2>
+  <form method="post" action="/settings/categories/add" class="cat-add">
+    <input type="color" name="color" value="#0b63ce" aria-label="Colour">
+    <input name="name" placeholder="e.g. Pets" required>
+    <button class="btn">Add</button>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Categories</h2>
+  <p class="muted"><strong>Not in totals</strong> keeps a category's expenses listed but leaves them out of totals and reports. Use it for things like moving money between your own accounts.
+    <strong>Archive</strong> hides a category from pickers but keeps its history.</p>
+  <ul class="plain cat-list">
+    {% for c in categories %}
+    <li class="{{ 'disabled' if c.archived }}">
+      <form method="post" action="/settings/categories/{{ c.id }}/update" class="cat-row">
+        <input type="color" name="color" value="{{ c.color }}" aria-label="Colour for {{ c.name }}">
+        <input name="name" value="{{ c.name }}" required aria-label="Name">
+        <span class="muted small count">{{ counts.get(c.id, 0) }} expense{{ "" if counts.get(c.id, 0) == 1 else "s" }}</span>
+        <label class="check"><input type="checkbox" name="exclude_from_totals" value="1" {% if c.exclude_from_totals %}checked{% endif %}> Not in totals</label>
+        <label class="check"><input type="checkbox" name="archived" value="1" {% if c.archived %}checked{% endif %}> Archived</label>
+        <button class="btn btn-sm btn-ghost">Save</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endblock %}

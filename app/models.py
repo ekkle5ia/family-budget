@@ -13,6 +13,8 @@ class Category(Base):
     name: Mapped[str] = mapped_column(String(80), unique=True)
     color: Mapped[str] = mapped_column(String(7), default="#757575")
     archived: Mapped[bool] = mapped_column(Boolean, default=False)
+    # e.g. e-wallet top-ups or transfers between own accounts: listed, but not counted in totals/reports.
+    exclude_from_totals: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
 
 
 class Expense(Base):
@@ -35,3 +37,18 @@ class Expense(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
     category: Mapped[Category | None] = relationship(lazy="joined")
+
+
+class Rule(Base):
+    """Merchant -> category rule. Lowest `position` is checked first; first match wins."""
+    __tablename__ = "rules"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    pattern: Mapped[str] = mapped_column(String(200))
+    match_type: Mapped[str] = mapped_column(String(20), default="contains")  # contains | starts_with | exact
+    category_id: Mapped[int] = mapped_column(ForeignKey("categories.id", ondelete="CASCADE"))
+    position: Mapped[int] = mapped_column(Integer, default=0, index=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+    category: Mapped[Category] = relationship(lazy="joined")

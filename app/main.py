@@ -6,7 +6,6 @@ from typing import Annotated
 from fastapi import Depends, FastAPI, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
-from fastapi.templating import Jinja2Templates
 from sqlalchemy import extract, func, select
 from sqlalchemy.orm import Session
 from starlette.middleware.base import BaseHTTPMiddleware
@@ -15,8 +14,11 @@ from starlette.middleware.sessions import SessionMiddleware
 from . import config
 from .auth import check_password, require_login
 from .db import get_session, init_db
-from .formatting import format_rupiah, parse_rupiah
-from .models import Category, Expense
+from .formatting import parse_rupiah
+from .models import Category, Expense, Rule
+from .rules import categorise, next_position, normalize
+from .settings import router as settings_router
+from .templating import templates
 
 BASE = Path(__file__).parent
 
@@ -33,8 +35,7 @@ app.add_middleware(BaseHTTPMiddleware, dispatch=require_login)
 app.add_middleware(SessionMiddleware, secret_key=config.SECRET_KEY, max_age=60 * 60 * 24 * 90, same_site="lax")
 app.mount("/static", StaticFiles(directory=BASE / "static"), name="static")
 
-templates = Jinja2Templates(directory=BASE / "templates")
-templates.env.filters["rupiah"] = format_rupiah
+app.include_router(settings_router)
 
 DB = Annotated[Session, Depends(get_session)]
 
@@ -90,7 +91,11 @@ def expense_list(request: Request, db: DB, month: str | None = None, category: i
         filters.append(Expense.category_id == category)
 
     expenses = list(db.scalars(select(Expense).where(*filters).order_by(Expense.occurred_at.desc())))
-    total = db.scalar(select(func.coalesce(func.sum(Expense.amount), 0)).where(*filters))
+    total = db.scalar(
+        select(func.coalesce(func.sum(Expense.amount), 0))
+        .outerjoin(Category, Expense.category_id == Category.id)
+        .where(*filters, func.coalesce(Category.exclude_from_totals, False).is_(False))
+    )
 
     prev_m = f"{year - 1}-12" if mon == 1 else f"{year}-{mon - 1:02d}"
     next_m = f"{year + 1}-01" if mon == 12 else f"{year}-{mon + 1:02d}"
@@ -137,6 +142,7 @@ def save_expense(
     description: Annotated[str, Form()] = "",
     category_id: Annotated[str, Form()] = "",
     expense_id: Annotated[str, Form()] = "",
+    remember: Annotated[str, Form()] = "",
 ):
     expense = db.get(Expense, int(expense_id)) if expense_id else None
     form = dict(occurred_at=occurred_at, amount=amount, merchant=merchant, description=description,
@@ -168,6 +174,16 @@ def save_expense(
     expense.merchant = merchant.strip()
     expense.description = description.strip()
     expense.category_id = new_cat
+    if new_cat is None:
+        categorise(db, expense)  # no category picked: let the rules decide
+
+    if remember and new_cat is not None and normalize(expense.merchant):
+        existing = db.scalar(select(Rule).where(func.upper(Rule.pattern) == normalize(expense.merchant)))
+        if existing:
+            existing.category_id, existing.enabled = new_cat, True
+        else:
+            db.add(Rule(pattern=normalize(expense.merchant), match_type="contains",
+                        category_id=new_cat, position=next_position(db)))
     db.commit()
     return RedirectResponse(f"/?month={when:%Y-%m}", status_code=303)
 

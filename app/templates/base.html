@@ -12,11 +12,16 @@
     <a href="/" class="brand">Family Budget</a>
     <nav>
       <a href="/">Expenses</a>
+      <a href="/settings">Settings</a>
       <a href="/expenses/new" class="btn btn-sm">+ Add</a>
       <form method="post" action="/logout" class="inline"><button class="link">Log out</button></form>
     </nav>
   </header>
   {% endif %}
-  <main class="container">{% block content %}{% endblock %}</main>
+  <main class="container">
+    {% set f = pop_flash(request) %}
+    {% if f %}<div class="flash flash-{{ f.kind }}" role="status">{{ f.msg }}</div>{% endif %}
+    {% block content %}{% endblock %}
+  </main>
 </body>
 </html>
