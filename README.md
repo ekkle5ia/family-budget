@@ -27,15 +27,16 @@ The app only *reads* mail (it never marks emails as read, moves or deletes them)
 You can revoke the app password at any time from the same Google page.
 
 ### 2. Add the template
-In an Unraid terminal (or via SSH):
+The repository is private, so copy the template onto the server by hand (once):
 
-```bash
-wget -O /boot/config/plugins/dockerMan/templates-user/my-family-budget.xml \
-  https://raw.githubusercontent.com/ekkle5ia/family-budget/main/unraid/family-budget.xml
-```
+1. Open `unraid/family-budget.xml` in this repository on GitHub and click **Raw**, then copy everything.
+2. On Unraid, open a terminal (top-right **>_** icon) and run:
+   ```bash
+   nano /boot/config/plugins/dockerMan/templates-user/my-family-budget.xml
+   ```
+3. Paste, then save with **Ctrl+O**, **Enter**, **Ctrl+X**.
 
-(Private repository? Copy `unraid/family-budget.xml` into that folder instead, using the Unraid
-file manager or a network share.)
+(The image itself is public, so Unraid can download and update it without a GitHub login.)
 
 ### 3. Create the container
 **Docker** tab → **Add Container** → choose **family-budget** under *Template*. Fill in:
