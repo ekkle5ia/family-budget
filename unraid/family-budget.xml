@@ -1,14 +1,14 @@
 <?xml version="1.0"?>
 <Container version="2">
   <Name>family-budget</Name>
-  <Repository>ghcr.io/OWNER/REPO:latest</Repository>
-  <Registry>https://github.com/OWNER/REPO/pkgs/container/REPO</Registry>
+  <Repository>ghcr.io/ekkle5ia/family-budget:latest</Repository>
+  <Registry>https://github.com/ekkle5ia/family-budget/pkgs/container/family-budget</Registry>
   <Network>bridge</Network>
   <MyIP/>
   <Shell>sh</Shell>
   <Privileged>false</Privileged>
-  <Support>https://github.com/OWNER/REPO</Support>
-  <Project>https://github.com/OWNER/REPO</Project>
+  <Support>https://github.com/ekkle5ia/family-budget</Support>
+  <Project>https://github.com/ekkle5ia/family-budget</Project>
   <Overview>Family budget tracker. Records expenses from myBCA notification emails (read from Gmail) and manual entries, with merchant categorisation rules and monthly reports.</Overview>
   <Category>Productivity: Tools:</Category>
   <WebUI>http://[IP]:[PORT:8000]/</WebUI>

@@ -31,7 +31,7 @@ In an Unraid terminal (or via SSH):
 
 ```bash
 wget -O /boot/config/plugins/dockerMan/templates-user/my-family-budget.xml \
-  https://raw.githubusercontent.com/OWNER/REPO/main/unraid/family-budget.xml
+  https://raw.githubusercontent.com/ekkle5ia/family-budget/main/unraid/family-budget.xml
 ```
 
 (Private repository? Copy `unraid/family-budget.xml` into that folder instead, using the Unraid

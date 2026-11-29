@@ -1,7 +1,7 @@
 # Alternative to the Unraid template (e.g. with the Docker Compose Manager plugin).
 services:
   family-budget:
-    image: ghcr.io/OWNER/REPO:latest
+    image: ghcr.io/ekkle5ia/family-budget:latest
     container_name: family-budget
     ports:
       - "8085:8000"
