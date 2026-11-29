@@ -26,6 +26,22 @@ The app only *reads* mail (it never marks emails as read, moves or deletes them)
 `bca@bca.co.id`, and only if Gmail confirms the email genuinely came from BCA (DKIM/DMARC).
 You can revoke the app password at any time from the same Google page.
 
+### Quick install (recommended)
+Make sure the image is public (GitHub → Packages → family-budget → Package settings → Change visibility).
+Then, on GitHub, open `unraid/install.sh` → **Raw** → copy everything, and in the Unraid terminal:
+
+```bash
+nano /tmp/install.sh
+```
+Paste, save (Ctrl+O, Enter, Ctrl+X), then run:
+
+```bash
+bash /tmp/install.sh
+```
+It asks for the household password, Gmail address and app password (typed locally, never shown),
+writes the template, starts the container and runs the first Gmail check. Steps 2–4 below are the
+manual alternative.
+
 ### 2. Add the template
 The repository is private, so copy the template onto the server by hand (once):
 
