@@ -69,7 +69,6 @@ def test_failed_transaction_skipped():
 
 @pytest.mark.parametrize("body", [
     "Hi, your Tokopedia order has shipped.",
-    load("mybca_qris.txt").replace("through myBCA", "through somewhere"),
     # KlikBCA Bisnis emails (company account) must not be picked up.
     "Terima kasih Anda telah menggunakan fasilitas KlikBCA Bisnis.\n| Nominal | : | Rp 2,000,000.00 |",
 ])
@@ -108,3 +107,27 @@ def test_paste_import_html_and_error(authed):
     assert "Expense recorded" in r.text and "VaultAutoMuseum" in r.text
     r = authed.post("/settings/import", data={"body": "random text"})
     assert "Couldn" in r.text and "not a myBCA" in r.text
+
+
+def test_fields_alone_identify_a_transaction():
+    """Sender + DKIM already prove it's BCA; reference no. + date are enough even without the phrase."""
+    p = parse_mybca_email(load("mybca_qris.txt").replace("through myBCA", "through somewhere"))
+    assert p.amount == 224_000
+
+
+@pytest.mark.parametrize("name", list(EXPECTED))
+def test_real_world_html_formatting(name):
+    """Bold/linked 'myBCA', &nbsp; separators and label/colon/value in separate cells, as HTML emails do."""
+    rows = []
+    for line in load(name).splitlines():
+        if "\t:\t" in line:
+            label, value = line.split("\t:\t", 1)
+            rows.append(f"<tr><td style='width:40%'>{label.strip()}</td><td>&nbsp;:&nbsp;</td><td><b>{value}</b></td></tr>")
+        elif "through myBCA" in line:
+            rows.append('<tr><td colspan="3">You just made a transaction<br>through&nbsp;<b><a href="#">myBCA</a></b>.</td></tr>')
+        else:
+            rows.append(f"<tr><td colspan='3'><span>{line}</span></td></tr>")
+    html = "<html><body><table>" + "".join(rows) + "</table></body></html>"
+    p = parse_mybca_email(html, is_html=True)
+    for field, value in EXPECTED[name].items():
+        assert getattr(p, field) == value, field

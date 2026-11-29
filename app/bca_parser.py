@@ -135,11 +135,14 @@ def _parse_date(value: str) -> datetime:
 def parse_mybca_email(body: str, is_html: bool = False) -> ParsedExpense:
     """Parse one email body. Raises NotATransaction for anything that isn't a successful spend."""
     text = html_to_text(body) if is_html else body
-    lowered = text.lower()
-    if not any(m in lowered for m in MYBCA_MARKERS):
-        raise NotATransaction("not a myBCA transaction email")
-
+    text = text.replace("\xa0", " ").replace("\u200b", "")
+    # Collapse tabs/newlines/nbsp so formatting in the HTML (bold "myBCA", line breaks) can't hide the phrase.
+    flat = re.sub(r"\s+", " ", text).lower()
     f = extract_fields(text)
+    has_marker = any(m in flat for m in MYBCA_MARKERS)
+    looks_like_txn = bool(_first(f, "reference no", "no referensi") and _first(f, "transaction date", "tanggal transaksi"))
+    if not (has_marker or looks_like_txn):
+        raise NotATransaction("not a myBCA transaction email")
 
     status = _first(f, "status").lower()
     if status and status not in SUCCESS_WORDS:

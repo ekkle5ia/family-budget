@@ -64,7 +64,12 @@
 {% if log %}
 <section class="block">
   <div class="label" style="margin-bottom: 6px">Recent emails</div>
-  <p class="muted">Every BCA email the app has looked at, newest first.</p>
+  <div class="block-head" style="margin-bottom: 4px">
+    <p class="muted" style="margin: 0">Every BCA email the app has looked at, newest first.</p>
+    {% if log | selectattr("status", "in", ["skipped", "error"]) | list %}
+    <form method="post" action="/settings/email/retry"><button class="btn btn-ghost btn-sm">Re-read skipped</button></form>
+    {% endif %}
+  </div>
   <ul class="plain email-log">
     {% for e in log %}
     <li>

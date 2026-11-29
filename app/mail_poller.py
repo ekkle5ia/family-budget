@@ -110,6 +110,20 @@ def process_message(raw: bytes) -> str:
         return entry.status
 
 
+def forget_unrecorded() -> int:
+    """Forget emails that were skipped or failed to parse, so the next check reads them again
+    (e.g. after an update teaches the parser a new format). Imported ones are never duplicated:
+    expenses are keyed on the BCA reference number."""
+    from sqlalchemy import delete
+
+    with SessionLocal() as db:
+        n = db.execute(delete(ProcessedEmail).where(ProcessedEmail.status.in_(("skipped", "error")))).rowcount
+        db.commit()
+    if n:
+        log.info("will re-read %d previously skipped email(s)", n)
+    return n
+
+
 # ---------- IMAP ----------
 
 def _find_all_mail(conn: imaplib.IMAP4) -> str:
@@ -209,6 +223,7 @@ def start() -> None:
         return
     if _thread and _thread.is_alive():
         return
+    forget_unrecorded()  # a new app version may now understand emails an older one skipped
     _stop.clear()
     _thread = threading.Thread(target=_loop, name="mail-poller", daemon=True)
     _thread.start()

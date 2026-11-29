@@ -160,3 +160,23 @@ def test_email_page_and_check_now(imap, authed):
 def test_email_page_unconfigured(authed, monkeypatch):
     monkeypatch.setattr(config, "IMAP_USER", "")
     assert "Not connected yet" in authed.get("/settings/email").text
+
+
+def test_skipped_emails_are_retried(imap, authed):
+    imap.mailbox = {1: make_email("mybca_qris.txt", "later-fixed")}
+    from app.models import ProcessedEmail as PE
+    with SessionLocal() as s:  # simulate an older version having skipped it
+        s.add(PE(message_id="<later-fixed@bca.co.id>", status="skipped", detail="not a myBCA transaction email"))
+        s.commit()
+    assert mail_poller.poll_once() == {"seen": 1} and expense_count() == 0
+    r = authed.post("/settings/email/retry")
+    assert "1 new expense(s) recorded" in r.text and expense_count() == 1
+    assert statuses()["<later-fixed@bca.co.id>"] == "imported"
+
+
+def test_diagnose_tool_masks_and_reports(imap, capsys):
+    from app import diagnose
+    diagnose.main(1)
+    out = capsys.readouterr().out
+    assert "matching emails=3" in out and "RESULT: OK" in out and "authentic: True" in out
+    assert "20261125CENAIDJA00000000003" not in out  # long numbers masked

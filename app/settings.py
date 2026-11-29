@@ -236,6 +236,19 @@ def email_check(request: Request):
     return _back("/settings/email")
 
 
+@router.post("/email/retry")
+def email_retry(request: Request):
+    from . import mail_poller
+
+    n = mail_poller.forget_unrecorded()
+    counts = mail_poller.poll_once()
+    new = counts.get("imported", 0)
+    flash(request, f"Re-read {n} skipped email(s): {new} new expense(s) recorded."
+          if not mail_poller.status["last_error"] else mail_poller.status["last_error"],
+          "error" if mail_poller.status["last_error"] else "ok")
+    return _back("/settings/email")
+
+
 @router.get("/import")
 def import_page():
     return _back("/settings/email")
