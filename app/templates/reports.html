@@ -1,0 +1,178 @@
+{% extends "base.html" %}
+{% block title %}Reports · {{ month_label }} · Family Budget{% endblock %}
+{% block content %}
+<div class="month-bar">
+  <a href="/reports?month={{ prev_m }}" class="icon-btn" aria-label="Previous month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></a>
+  <span class="month">Reports · {{ month_label }}</span>
+  <a href="/reports?month={{ next_m }}" class="icon-btn" aria-label="Next month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+</div>
+
+{# ---------- headline figures ---------- #}
+<section class="block">
+  <div class="label">Spent in {{ month_name }}{% if is_current %} so far{% endif %}</div>
+  <div class="total"><span class="cur">Rp</span><span class="amt">{{ spent | num }}</span></div>
+  <div class="kpis">
+    <div class="kpi">
+      <div class="label">Daily average</div>
+      <div class="kpi-val mono">{{ daily_avg | num }}</div>
+      <div class="muted small">over {{ days_elapsed }} day{{ "" if days_elapsed == 1 else "s" }}</div>
+    </div>
+    <div class="kpi">
+      <div class="label">vs {{ cmp.period.split(" vs ")[1] }}</div>
+      {% if cmp.before %}
+      {% set pct = (100 * cmp.delta / cmp.before) | round | int %}
+      <div class="kpi-val mono">{{ "▲" if cmp.delta > 0 else ("▼" if cmp.delta < 0 else "■") }} {{ pct | abs }}%</div>
+      <div class="muted small">{{ compact(cmp.delta | abs) }} {{ "more" if cmp.delta > 0 else ("less" if cmp.delta < 0 else "change") }}{% if cmp.partial %}, same days{% endif %}</div>
+      {% else %}
+      <div class="kpi-val mono">n/a</div>
+      <div class="muted small">no spending recorded then</div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+{# ---------- 1. last 12 months ---------- #}
+<section class="block chart">
+  <div class="chart-head">
+    <h2>Monthly spending</h2>
+    <p class="muted small">Last 12 months · tap a month to open its report</p>
+  </div>
+  <div class="cols">
+    <div class="cols-y" aria-hidden="true">
+      {% for t in ticks %}<span style="bottom: {{ t.pct }}%">{{ t.label }}</span>{% endfor %}
+    </div>
+    <div class="cols-plot">
+      {% for t in ticks %}<span class="grid" style="bottom: {{ t.pct }}%" aria-hidden="true"></span>{% endfor %}
+      <div class="cols-bars">
+        {% for m in monthly %}
+        {% set cur = m.key == month %}
+        <a href="/reports?month={{ m.key }}" class="col{{ ' is-cur' if cur }}"
+           data-tip-title="{{ m.long }}" data-tip-value="Rp {{ m.total | num }}"
+           aria-label="{{ m.long }}: Rp {{ m.total | num }}">
+          <span class="bar" style="height: {{ m.h }}%">{% if cur and m.total %}<span class="cap mono">{{ compact(m.total) }}</span>{% endif %}</span>
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="cols-x" aria-hidden="true">
+      {% for m in monthly %}<span class="{{ 'is-cur' if m.key == month }}">{{ m.label }}</span>{% endfor %}
+    </div>
+  </div>
+  <details class="table-view">
+    <summary>Show as table</summary>
+    <table><thead><tr><th>Month</th><th>Spent (Rp)</th></tr></thead>
+      <tbody>{% for m in monthly | reverse %}<tr><td>{{ m.long }}</td><td class="mono">{{ m.total | num }}</td></tr>{% endfor %}</tbody></table>
+  </details>
+</section>
+
+{# ---------- 2. category trends (small multiples) ---------- #}
+<section class="block chart">
+  <div class="chart-head">
+    <h2>Category trends</h2>
+    <p class="muted small">Last 6 months · each row has its own scale, so look at the shape · {{ month_name }} in full colour</p>
+  </div>
+  {% if trends %}
+  <div class="multiples">
+    {% for c in trends %}
+    <div class="mult-row">
+      <a class="mult-name" href="/?month={{ month }}&amp;category={{ c.id }}"><span class="sw" style="{{ c.color | catvars }}"></span>{{ c.name }}</a>
+      <div class="mini" role="img" aria-label="{{ c.name }}, last 6 months: {% for s in c.series %}{{ s.label }} Rp {{ s.amount | num }}{{ ', ' if not loop.last }}{% endfor %}">
+        {% for s in c.series %}
+        <span class="mini-slot" tabindex="0" data-tip-title="{{ c.name }} · {{ s.label }}" data-tip-value="Rp {{ s.amount | num }}">
+          <span class="sw mini-bar{{ ' is-cur' if loop.last }}" style="{{ c.color | catvars }}; height: {{ [s.pct, 4 if s.amount else 0] | max }}%"></span>
+        </span>
+        {% endfor %}
+      </div>
+      <div class="mult-val">
+        <span class="mono">{{ compact(c.current) if c.current else "0" }}</span>
+        <span class="muted small">{% if c.vs_avg is none %}new{% elif c.vs_avg > 0 %}▲ {{ c.vs_avg }}% vs avg{% elif c.vs_avg < 0 %}▼ {{ c.vs_avg | abs }}% vs avg{% else %}= avg{% endif %}</span>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  <details class="table-view">
+    <summary>Show as table</summary>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Category</th>{% for s in trends[0].series %}<th>{{ s.label }}</th>{% endfor %}</tr></thead>
+      <tbody>{% for c in trends %}<tr><td>{{ c.name }}</td>{% for s in c.series %}<td class="mono">{{ s.amount | num }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+    </table></div>
+  </details>
+  {% else %}<p class="muted">No categorised spending in the last 6 months.</p>{% endif %}
+</section>
+
+{# ---------- 3. this month vs last month ---------- #}
+<section class="block chart">
+  <div class="chart-head">
+    <h2>What changed</h2>
+    <p class="muted small">{{ cmp.period }}{% if cmp.partial %} (same days, so the comparison is fair){% endif %}</p>
+  </div>
+  {% if cmp.rows %}
+  <div class="div-legend" aria-hidden="true">
+    <span><span class="key key-less"></span>Spent less</span>
+    <span><span class="key key-more"></span>Spent more</span>
+  </div>
+  <div class="diverging">
+    {% for r in cmp.rows %}
+    <div class="div-row" tabindex="0" data-tip-title="{{ r.name }}" data-tip-value="Rp {{ r.before | num }} → Rp {{ r.now | num }}">
+      <div class="div-text">
+        <span class="div-name"><span class="sw" style="{{ r.color | catvars }}"></span>{{ r.name }}</span>
+        <span class="mono div-delta">{{ "+" if r.delta > 0 else "−" }}{{ compact(r.delta | abs) }}{% if r.pct is not none %} <span class="muted">({{ "+" if r.pct > 0 else "−" }}{{ r.pct | abs }}%)</span>{% else %} <span class="muted">(new)</span>{% endif %}</span>
+      </div>
+      <div class="div-track" aria-hidden="true">
+        <span class="div-zero"></span>
+        <span class="div-bar {{ 'more' if r.delta > 0 else 'less' }}" style="width: {{ r.width }}%"></span>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  <details class="table-view">
+    <summary>Show as table</summary>
+    <table><thead><tr><th>Category</th><th>Before</th><th>Now</th><th>Change</th></tr></thead>
+      <tbody>{% for r in cmp.rows %}<tr><td>{{ r.name }}</td><td class="mono">{{ r.before | num }}</td><td class="mono">{{ r.now | num }}</td><td class="mono">{{ "+" if r.delta > 0 else "−" }}{{ r.delta | abs | num }}</td></tr>{% endfor %}</tbody></table>
+  </details>
+  {% else %}<p class="muted">No change to show yet.</p>{% endif %}
+</section>
+
+{# ---------- 4. top merchants ---------- #}
+<section class="block chart" style="border-bottom: 0">
+  <div class="chart-head">
+    <h2>Top merchants</h2>
+    <p class="muted small">{{ month_label }} · by total spent</p>
+  </div>
+  {% if merchants %}
+  <ol class="ranked">
+    {% for mch in merchants %}
+    <li tabindex="0" data-tip-title="{{ mch.name }}" data-tip-value="Rp {{ mch.amount | num }} · {{ mch.count }} expense{{ '' if mch.count == 1 else 's' }}">
+      <div class="rank-text"><span class="rank-name">{{ mch.name }}</span><span class="mono rank-val">{{ mch.amount | num }}</span></div>
+      <div class="rank-track" aria-hidden="true"><span class="rank-bar" style="width: {{ mch.pct }}%"></span></div>
+      <span class="muted small">{{ mch.count }}×</span>
+    </li>
+    {% endfor %}
+  </ol>
+  {% else %}<p class="muted">No expenses this month.</p>{% endif %}
+</section>
+
+<div class="tip" id="tip" role="tooltip" hidden><strong class="tip-v"></strong><span class="tip-t"></span></div>
+<script>
+  // One shared tooltip for every chart mark. Labels go in with textContent (they come from merchant names).
+  (function () {
+    var tip = document.getElementById("tip"), tv = tip.querySelector(".tip-v"), tt = tip.querySelector(".tip-t");
+    function show(el) {
+      tv.textContent = el.getAttribute("data-tip-value"); tt.textContent = el.getAttribute("data-tip-title");
+      tip.hidden = false;
+      var r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+      var x = Math.min(window.innerWidth - w - 8, Math.max(8, r.left + r.width / 2 - w / 2));
+      var y = r.top - h - 8; if (y < 64) y = r.bottom + 8;
+      tip.style.left = x + "px"; tip.style.top = y + "px";
+    }
+    function hide() { tip.hidden = true; }
+    document.querySelectorAll("[data-tip-value]").forEach(function (el) {
+      el.addEventListener("pointerenter", function () { show(el); });
+      el.addEventListener("pointerleave", hide);
+      el.addEventListener("focus", function () { show(el); });
+      el.addEventListener("blur", hide);
+    });
+    window.addEventListener("scroll", hide, { passive: true });
+  })();
+</script>
+{% endblock %}

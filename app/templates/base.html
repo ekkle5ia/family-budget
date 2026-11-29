@@ -39,6 +39,7 @@
   <nav class="bottomnav" aria-label="Main">
     <div class="bottomnav-inner">
       <a href="/" {% if path == "/" %}aria-current="page"{% endif %}>Ledger</a>
+      <a href="/reports" {% if path == "/reports" %}aria-current="page"{% endif %}>Reports</a>
       <a href="/settings/rules" {% if path.startswith("/settings") %}aria-current="page"{% endif %}>Settings</a>
       <a href="/expenses/new" class="add" aria-label="Add expense"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></a>
     </div>

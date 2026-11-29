@@ -230,3 +230,40 @@ def delete_expense(expense_id: int, db: DB):
         db.commit()
         return RedirectResponse(f"/?month={month}", status_code=303)
     return RedirectResponse("/", status_code=303)
+
+
+# ---------- reports ----------
+
+@app.get("/reports", response_class=HTMLResponse)
+def reports_page(request: Request, db: DB, month: str | None = None):
+    from . import reports as r
+
+    today = date.today()
+    try:
+        year, mon = (int(x) for x in (month or f"{today:%Y-%m}").split("-"))
+        date(year, mon, 1)
+    except ValueError:
+        year, mon = today.year, today.month
+
+    monthly = r.monthly_totals(db, year, mon, 12)
+    ticks = r.nice_ticks(max(m["total"] for m in monthly))
+    top = ticks[-1] or 1
+    for m in monthly:
+        m["h"] = round(100 * m["total"] / top, 2)
+    comparison = r.month_comparison(db, year, mon, today)
+    is_current = (year, mon) == (today.year, today.month)
+    days_elapsed = today.day if is_current else r.calendar.monthrange(year, mon)[1]
+    spent = monthly[-1]["total"]
+    py, pm = r.add_months(year, mon, -1)
+    ny, nm = r.add_months(year, mon, 1)
+    return templates.TemplateResponse(request, "reports.html", {
+        "month": f"{year}-{mon:02d}", "month_label": date(year, mon, 1).strftime("%B %Y"),
+        "month_name": date(year, mon, 1).strftime("%B"),
+        "prev_m": f"{py}-{pm:02d}", "next_m": f"{ny}-{nm:02d}",
+        "spent": spent, "daily_avg": round(spent / days_elapsed) if days_elapsed else 0,
+        "is_current": is_current, "days_elapsed": days_elapsed,
+        "monthly": monthly, "ticks": [{"v": t, "pct": round(100 * t / top, 2), "label": r.compact_rupiah(t)} for t in ticks],
+        "trends": r.category_trends(db, year, mon, 6),
+        "cmp": comparison, "merchants": r.top_merchants(db, year, mon, 10),
+        "compact": r.compact_rupiah,
+    })
