@@ -335,3 +335,30 @@ a.legend-row:hover .name { text-decoration: underline; }
 .tip-v { font: 600 13px var(--mono); }
 .tip-t { opacity: .8; }
 @media (max-width: 380px) { .mult-row { grid-template-columns: minmax(0, 1fr) 84px 84px; gap: 8px; } }
+
+/* ---------- ledger multi-select ---------- */
+.ledger .row { display: flex; padding: 0; align-items: stretch; gap: 0; }
+.ledger .row-link { flex: 1; min-width: 0; display: grid; grid-template-columns: 44px 1fr auto; gap: 10px; padding: 12px 20px; color: var(--ink); align-items: start; }
+.ledger .row-link:hover { text-decoration: none; }
+.ledger .row:hover { background: var(--bg-2); }
+.ledger .pick { display: none; margin: 0; width: 48px; flex: none; align-items: center; justify-content: center; cursor: pointer; }
+.ledger .pick input { width: 20px; height: 20px; min-height: 0; margin: 0; accent-color: var(--accent); }
+body.selecting .ledger .pick { display: flex; }
+body.selecting .ledger .row-link { padding-left: 0; cursor: pointer; }
+.ledger .row.is-picked { background: color-mix(in srgb, var(--accent) 10%, var(--bg)); }
+.ledger-head { flex-wrap: wrap; }
+.ledger-head > form { margin-left: auto; }
+#select-toggle[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+
+.bulkbar { position: fixed; left: 0; right: 0; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom)); z-index: 11; background: var(--bg); border-top: 1px solid var(--rule-strong); box-shadow: 0 -6px 18px rgb(0 0 0 / .08); }
+.bulkbar[hidden] { display: none; }
+.bulkbar-inner { max-width: 720px; margin: 0 auto; padding: 10px 20px 8px; display: grid; gap: 6px; }
+.bulk-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.bulk-quick { display: flex; gap: 16px; }
+.bulk-quick .link { min-height: 32px; font-size: 13px; }
+.bulk-row { display: flex; gap: 8px; }
+.bulk-row select { flex: 1; min-width: 0; }
+.bulk-row .btn { white-space: nowrap; }
+.bulk-row .btn:disabled { opacity: .45; cursor: not-allowed; filter: none; }
+.bulkbar .check { min-height: 32px; font-size: 13px; }
+body.selecting .container { padding-bottom: calc(var(--nav-h) + 190px); }

@@ -42,27 +42,95 @@
     </select>
     <noscript><button class="btn btn-sm btn-ghost">Filter</button></noscript>
   </form>
+  {% if days %}<button type="button" class="btn btn-ghost btn-sm" id="select-toggle" aria-pressed="false">Select</button>{% endif %}
 </div>
 
 {% if days %}
+<form method="post" action="/expenses/bulk" id="bulk-form" class="ledger">
+  <input type="hidden" name="month" value="{{ month }}">
   {% for d in days %}
   <div class="day"><span>{{ d.date.strftime("%a %d %b") }}</span><span>{{ d["items"] | sum(attribute="amount") | num }}</span></div>
   {% for e in d["items"] %}
   {% set excluded = e.category and e.category.exclude_from_totals %}
-  <a href="/expenses/{{ e.id }}" class="row{{ ' excluded' if excluded }}">
-    <span class="time">{{ e.occurred_at.strftime("%H:%M") }}</span>
-    <span class="who">
-      <b>{{ e.merchant or e.description or "(no merchant)" }}</b>
-      <span>
-        {% if e.category %}<span class="sw" style="{{ e.category.color | catvars }}"></span>{{ e.category.name }}{% else %}<span class="tag tag-warn">Uncategorised</span>{% endif %}
-        · {{ {"qris": "QRIS", "va_payment": "Virtual account", "transfer": "Transfer"}.get(e.email_kind, "BCA email") if e.source == "email" else "entered by hand" }}
-        {% if excluded %}<span class="tag">not in total</span>{% endif %}
+  <div class="row{{ ' excluded' if excluded }}{{ ' uncat' if not e.category }}">
+    <label class="pick"><input type="checkbox" name="ids" value="{{ e.id }}" aria-label="Select {{ e.merchant or 'expense' }}, {{ e.amount | num }}"></label>
+    <a href="/expenses/{{ e.id }}" class="row-link">
+      <span class="time">{{ e.occurred_at.strftime("%H:%M") }}</span>
+      <span class="who">
+        <b>{{ e.merchant or e.description or "(no merchant)" }}</b>
+        <span>
+          {% if e.category %}<span class="sw" style="{{ e.category.color | catvars }}"></span>{{ e.category.name }}{% else %}<span class="tag tag-warn">Uncategorised</span>{% endif %}
+          · {{ {"qris": "QRIS", "va_payment": "Virtual account", "transfer": "Transfer"}.get(e.email_kind, "BCA email") if e.source == "email" else "entered by hand" }}
+          {% if excluded %}<span class="tag">not in total</span>{% endif %}
+        </span>
       </span>
-    </span>
-    <span class="val">{{ e.amount | num }}</span>
-  </a>
+      <span class="val">{{ e.amount | num }}</span>
+    </a>
+  </div>
   {% endfor %}
   {% endfor %}
+
+  <div class="bulkbar" id="bulkbar" hidden>
+    <div class="bulkbar-inner">
+      <div class="bulk-top">
+        <strong class="mono" id="bulk-count">0 selected</strong>
+        <span class="bulk-quick">
+          <button type="button" class="link" id="pick-uncat">Select uncategorised</button>
+          <button type="button" class="link" id="pick-none">Clear</button>
+        </span>
+      </div>
+      <div class="bulk-row">
+        <label class="sr-only" for="bulk-cat">Category for selected expenses</label>
+        <select name="category_id" id="bulk-cat" required>
+          <option value="" disabled selected>Move to category…</option>
+          {% for c in categories %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+        </select>
+        <button class="btn" id="bulk-apply" disabled>Apply</button>
+      </div>
+      <label class="check"><input type="checkbox" name="remember" value="1" checked> Always use this category for these merchants</label>
+    </div>
+  </div>
+</form>
+<script>
+  (function () {
+    var form = document.getElementById("bulk-form"), toggle = document.getElementById("select-toggle");
+    var bar = document.getElementById("bulkbar"), count = document.getElementById("bulk-count");
+    var apply = document.getElementById("bulk-apply"), cat = document.getElementById("bulk-cat");
+    var boxes = function () { return form.querySelectorAll('input[name="ids"]'); };
+    function update() {
+      var n = form.querySelectorAll('input[name="ids"]:checked').length;
+      count.textContent = n + " selected";
+      apply.disabled = n === 0 || !cat.value;
+      apply.textContent = n ? "Apply to " + n : "Apply";
+      boxes().forEach(function (b) { b.closest(".row").classList.toggle("is-picked", b.checked); });
+    }
+    function setMode(on) {
+      document.body.classList.toggle("selecting", on);
+      toggle.setAttribute("aria-pressed", on ? "true" : "false");
+      toggle.textContent = on ? "Done" : "Select";
+      bar.hidden = !on;
+      if (!on) boxes().forEach(function (b) { b.checked = false; });
+      update();
+    }
+    toggle.addEventListener("click", function () { setMode(!document.body.classList.contains("selecting")); });
+    // In selection mode a tap on the row ticks it instead of opening the expense.
+    form.addEventListener("click", function (ev) {
+      var link = ev.target.closest(".row-link");
+      if (link && document.body.classList.contains("selecting")) {
+        ev.preventDefault();
+        var box = link.closest(".row").querySelector('input[name="ids"]');
+        box.checked = !box.checked; update();
+      }
+    });
+    form.addEventListener("change", update);
+    document.getElementById("pick-uncat").addEventListener("click", function () {
+      boxes().forEach(function (b) { if (b.closest(".row").classList.contains("uncat")) b.checked = true; }); update();
+    });
+    document.getElementById("pick-none").addEventListener("click", function () {
+      boxes().forEach(function (b) { b.checked = false; }); update();
+    });
+  })();
+</script>
 {% else %}
 <div class="empty">
   <p class="muted">No expenses recorded for {{ month_label }}{% if selected_category is not none %} in this category{% endif %}.</p>

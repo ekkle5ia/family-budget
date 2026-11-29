@@ -17,8 +17,8 @@ from .auth import check_password, require_login
 from .db import get_session, init_db
 from .formatting import parse_rupiah
 from .models import Category, Expense, Rule
-from .rules import categorise, next_position, normalize
-from .settings import router as settings_router
+from .rules import apply_rules_to_all, categorise, remember_merchant
+from .settings import flash, router as settings_router
 from .templating import templates
 
 BASE = Path(__file__).parent
@@ -214,15 +214,43 @@ def save_expense(
     if new_cat is None:
         categorise(db, expense)  # no category picked: let the rules decide
 
-    if remember and new_cat is not None and normalize(expense.merchant):
-        existing = db.scalar(select(Rule).where(func.upper(Rule.pattern) == normalize(expense.merchant)))
-        if existing:
-            existing.category_id, existing.enabled = new_cat, True
-        else:
-            db.add(Rule(pattern=normalize(expense.merchant), match_type="contains",
-                        category_id=new_cat, position=next_position(db)))
+    remembered = bool(remember and new_cat is not None and remember_merchant(db, expense.merchant, new_cat))
     db.commit()
+    if remembered:
+        others = apply_rules_to_all(db)  # same merchant elsewhere follows (hand-picked categories untouched)
+        flash(request, f'Saved. "{expense.merchant}" will always go to {db.get(Category, new_cat).name}'
+              + (f"; {others} other expense(s) updated." if others else "."))
     return RedirectResponse(f"/?month={when:%Y-%m}", status_code=303)
+
+
+@app.post("/expenses/bulk")
+def bulk_categorise(
+    request: Request,
+    db: DB,
+    ids: Annotated[list[int], Form()],
+    category_id: Annotated[int, Form()],
+    remember: Annotated[str, Form()] = "",
+    month: Annotated[str, Form()] = "",
+):
+    """Put several selected expenses into one category (and optionally remember their merchants)."""
+    back = RedirectResponse(f"/?month={month}" if month else "/", status_code=303)
+    category = db.get(Category, category_id)
+    if not category:
+        flash(request, "Pick a category first.", "error")
+        return back
+    expenses = list(db.scalars(select(Expense).where(Expense.id.in_(ids))))
+    merchants: set[str] = set()
+    for e in expenses:
+        e.category_id, e.category_locked = category.id, True
+        if remember and remember_merchant(db, e.merchant, category.id):
+            merchants.add(e.merchant.strip())
+    db.commit()
+    msg = f"{len(expenses)} expense(s) moved to {category.name}."
+    if merchants:
+        others = apply_rules_to_all(db)
+        msg += f" {len(merchants)} merchant rule(s) saved" + (f"; {others} other expense(s) updated." if others else ".")
+    flash(request, msg)
+    return back
 
 
 @app.post("/expenses/{expense_id}/delete")

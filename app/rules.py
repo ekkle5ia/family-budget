@@ -68,3 +68,23 @@ def apply_rules_to_all(db: Session) -> int:
 def next_position(db: Session) -> int:
     last = db.scalar(select(Rule.position).order_by(Rule.position.desc()).limit(1))
     return (last or 0) + 1
+
+
+def remember_merchant(db: Session, merchant: str, category_id: int) -> bool:
+    """Create (or retarget) a 'contains <merchant>' rule. Returns False if the merchant is blank.
+    Caller commits."""
+    pattern = normalize(merchant)
+    if not pattern:
+        return False
+    from sqlalchemy import func
+
+    # A whole merchant name is the most specific rule there is, so it goes to the TOP: otherwise a broader
+    # rule above it (e.g. "GRAB" above "GRAB RIDE KIDS SCHOOL") would always win.
+    top = (db.scalar(select(func.min(Rule.position))) or 1) - 1
+    existing = db.scalar(select(Rule).where(func.upper(Rule.pattern) == pattern))
+    if existing:
+        existing.category_id, existing.enabled, existing.position = category_id, True, top
+    else:
+        db.add(Rule(pattern=pattern, match_type="contains", category_id=category_id, position=top))
+    db.flush()
+    return True
