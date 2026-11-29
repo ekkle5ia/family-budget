@@ -15,6 +15,8 @@ Everything is stored in one SQLite file in the app-data folder.
 
 ## Install on Unraid
 
+**Full step-by-step guide with troubleshooting: [docs/INSTALL-UNRAID.md](docs/INSTALL-UNRAID.md).** Short version below.
+
 ### 1. Create a Gmail app password (once)
 The app reads the Gmail account that receives the myBCA emails. It needs an *app password*, not your
 normal password. App passwords require 2-Step Verification to be turned on.
