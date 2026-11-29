@@ -1,0 +1,96 @@
+# Family Budget
+
+A self-hosted family expense tracker for an Unraid server.
+
+- **Reads myBCA notification emails** from Gmail (QRIS payments, virtual-account payments such as
+  OVO top-ups, and transfers) and records them as expenses automatically.
+- **Manual entry** for cash and everything else.
+- **Merchant rules** (Settings → Rules) put expenses into categories automatically.
+- **Reports**: 12-month totals, category trends, what changed vs last month, top merchants.
+- Light and dark themes; works well on phones.
+
+Everything is stored in one SQLite file in the app-data folder.
+
+---
+
+## Install on Unraid
+
+### 1. Create a Gmail app password (once)
+The app reads the Gmail account that receives the myBCA emails. It needs an *app password*, not your
+normal password. App passwords require 2-Step Verification to be turned on.
+
+1. Open your Google Account → **Security** → **2-Step Verification** → **App passwords**.
+2. Create one named `Family Budget`. Google shows a 16-character code. Keep it for step 3.
+
+The app only *reads* mail (it never marks emails as read, moves or deletes them), only from
+`bca@bca.co.id`, and only if Gmail confirms the email genuinely came from BCA (DKIM/DMARC).
+You can revoke the app password at any time from the same Google page.
+
+### 2. Add the template
+In an Unraid terminal (or via SSH):
+
+```bash
+wget -O /boot/config/plugins/dockerMan/templates-user/my-family-budget.xml \
+  https://raw.githubusercontent.com/OWNER/REPO/main/unraid/family-budget.xml
+```
+
+(Private repository? Copy `unraid/family-budget.xml` into that folder instead, using the Unraid
+file manager or a network share.)
+
+### 3. Create the container
+**Docker** tab → **Add Container** → choose **family-budget** under *Template*. Fill in:
+
+| Field | Value |
+|---|---|
+| Web UI port | `8085` (or any free port) |
+| App data | `/mnt/user/appdata/family-budget` |
+| Household password | the password your family will log in with |
+| Gmail address | the Gmail that receives myBCA emails |
+| Gmail app password | the 16-character code from step 1 |
+| Import emails since | `2026-11-25` |
+
+Click **Apply**, then open `http://<your-unraid-ip>:8085`.
+
+### 4. Check that email reading works
+Go to **Settings → Email** and tap **Check now**. You should see your recent BCA transactions
+in *Recent emails* and in the ledger. If Gmail rejects the login, re-check the address and app
+password in the container settings.
+
+---
+
+## Updating
+Every push to `main` builds a new image automatically (GitHub Actions → GitHub Container Registry).
+On Unraid: **Docker** tab → **Check for Updates** → **Apply Update**. Your data is kept.
+
+## Backups
+All data lives in `/mnt/user/appdata/family-budget`. Back it up with the
+**Appdata Backup** plugin (Community Applications), which stops the container briefly so the
+database is copied consistently.
+
+## Settings reference
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `APP_PASSWORD` | *(required)* | Shared household login password |
+| `IMAP_USER` | *(empty = off)* | Gmail address to read |
+| `IMAP_PASSWORD` | | Google app password |
+| `IMPORT_SINCE` | `2026-11-25` | Earliest email date to import |
+| `POLL_MINUTES` | `5` | How often Gmail is checked |
+| `ALLOWED_SENDERS` | `bca@bca.co.id` | Comma-separated trusted senders |
+| `REQUIRE_EMAIL_AUTH` | `true` | Require Gmail's DKIM/DMARC pass |
+| `IMAP_FOLDER` | *(auto: All Mail)* | Override the folder to search |
+| `TZ` | `Asia/Jakarta` | Timezone |
+| `PUID` / `PGID` | `99` / `100` | Owner of the app-data files |
+| `SECRET_KEY` | *(auto, stored in app data)* | Session signing key |
+
+## Development
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest -q
+DATA_DIR=./data APP_PASSWORD=dev uvicorn app.main:app --reload
+```
+
+Adding support for a new BCA email format: save a masked sample under
+`tests/fixtures/emails/`, add its expected values to `tests/test_bca_parser.py`, then extend
+`app/bca_parser.py`.
