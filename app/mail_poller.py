@@ -105,6 +105,8 @@ def process_message(raw: bytes) -> str:
                 entry.detail = f"{parsed.merchant} · {parsed.amount:,}".replace(",", ".")
         db.add(entry)
         db.commit()
+        if entry.status in ("skipped", "rejected", "error"):
+            log.info("email %s %s: %s", subject[:60] or message_id, entry.status, entry.detail)
         return entry.status
 
 
@@ -155,6 +157,9 @@ def poll_once() -> dict:
                 typ, data = conn.uid("SEARCH", None, "FROM", f'"{sender}"', "SINCE", since)
                 if typ == "OK" and data and data[0]:
                     uids.extend(data[0].split())
+            status["last_folder"], status["last_found"] = folder, len(set(uids))
+            log.info("checking Gmail folder %r: %d email(s) from %s since %s",
+                     folder, len(set(uids)), ", ".join(sorted(config.ALLOWED_SENDERS)), config.IMPORT_SINCE)
             for uid in sorted(set(uids), key=int):
                 typ, data = conn.uid("FETCH", uid, "(BODY.PEEK[])")
                 if typ != "OK" or not data or not isinstance(data[0], tuple):
@@ -168,6 +173,7 @@ def poll_once() -> dict:
             except Exception:
                 pass
         status["last_error"] = None
+        log.info("Gmail check done: %s", ", ".join(f"{v} {k}" for k, v in counts.items()) or "nothing to do")
     except imaplib.IMAP4.error as exc:
         msg = str(exc)
         if "AUTHENTICATIONFAILED" in msg.upper() or "invalid credentials" in msg.lower():
@@ -197,7 +203,11 @@ def _loop():
 
 def start() -> None:
     global _thread
-    if not is_configured() or (_thread and _thread.is_alive()):
+    if not is_configured():
+        missing = [n for n, v in (("IMAP_USER", config.IMAP_USER), ("IMAP_PASSWORD", config.IMAP_PASSWORD)) if not v]
+        log.warning("Gmail reading is OFF: %s not set in the container settings", " and ".join(missing))
+        return
+    if _thread and _thread.is_alive():
         return
     _stop.clear()
     _thread = threading.Thread(target=_loop, name="mail-poller", daemon=True)

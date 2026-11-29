@@ -24,6 +24,7 @@
           {% if poller.last_counts %}<span class="muted">· {% for k, v in poller.last_counts.items() if k != "seen" %}{{ v }} {{ k }}{{ ", " if not loop.last }}{% endfor %}</span>{% endif %}
         {% else %}Not yet{% endif %}
       </dd>
+      {% if poller.last_folder %}<dt>Found</dt><dd>{{ poller.last_found }} BCA email{{ "" if poller.last_found == 1 else "s" }} in “{{ poller.last_folder }}”</dd>{% endif %}
     </dl>
     {% if poller.last_error %}<p class="error">{{ poller.last_error }}</p>{% endif %}
   {% endif %}
