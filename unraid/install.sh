@@ -40,6 +40,8 @@ if [ -n "$IMAP_USER" ]; then
   [ ${#IMAP_PASSWORD} -eq 16 ] || echo "  (note: Google app passwords are 16 letters; got ${#IMAP_PASSWORD})"
 fi
 
+read -r -s -p "Anthropic API key for AI category suggestions (optional, Enter to skip): " ANTHROPIC_API_KEY; echo
+
 # ---- pull image ----
 say "Downloading the app image…"
 [ "${SKIP_PULL:-0}" = 1 ] || docker pull "$IMAGE" || fail "could not download $IMAGE. Is the package set to Public on GitHub?"
@@ -71,9 +73,11 @@ cat > "$TEMPLATE_DIR/my-$NAME.xml" <<XML
   <Config Name="Household password" Target="APP_PASSWORD" Default="" Mode="" Description="The shared password the family uses to log in." Type="Variable" Display="always" Required="true" Mask="true">$(xml "$APP_PASSWORD")</Config>
   <Config Name="Gmail address" Target="IMAP_USER" Default="" Mode="" Description="Personal Gmail that receives myBCA notifications. Empty disables email reading." Type="Variable" Display="always" Required="false" Mask="false">$(xml "$IMAP_USER")</Config>
   <Config Name="Gmail app password" Target="IMAP_PASSWORD" Default="" Mode="" Description="16-character Google app password." Type="Variable" Display="always" Required="false" Mask="true">$(xml "$IMAP_PASSWORD")</Config>
+  <Config Name="Anthropic API key (optional)" Target="ANTHROPIC_API_KEY" Default="" Mode="" Description="Enables AI-suggested categories for new merchants. Only merchant names are sent." Type="Variable" Display="always" Required="false" Mask="true">$(xml "$ANTHROPIC_API_KEY")</Config>
   <Config Name="Import emails since" Target="IMPORT_SINCE" Default="2026-11-25" Mode="" Description="First run imports BCA emails from this date (YYYY-MM-DD)." Type="Variable" Display="always" Required="false" Mask="false">$IMPORT_SINCE</Config>
   <Config Name="Check every (minutes)" Target="POLL_MINUTES" Default="60" Mode="" Description="How often to check Gmail." Type="Variable" Display="advanced" Required="false" Mask="false">60</Config>
   <Config Name="Allowed senders" Target="ALLOWED_SENDERS" Default="bca@bca.co.id" Mode="" Description="Only emails from these addresses are read." Type="Variable" Display="advanced" Required="false" Mask="false">bca@bca.co.id</Config>
+  <Config Name="AI look-ups per day" Target="AI_DAILY_LIMIT" Default="30" Mode="" Description="Cost guard: maximum merchant look-ups per day." Type="Variable" Display="advanced" Required="false" Mask="false">30</Config>
   <Config Name="Timezone" Target="TZ" Default="Asia/Jakarta" Mode="" Description="" Type="Variable" Display="advanced" Required="false" Mask="false">$TZ_VALUE</Config>
   <Config Name="PUID" Target="PUID" Default="99" Mode="" Description="" Type="Variable" Display="advanced" Required="false" Mask="false">99</Config>
   <Config Name="PGID" Target="PGID" Default="100" Mode="" Description="" Type="Variable" Display="advanced" Required="false" Mask="false">100</Config>
@@ -89,10 +93,11 @@ chmod 600 "$ENV_FILE"
   printf 'APP_PASSWORD=%s\n' "$APP_PASSWORD"
   printf 'IMAP_USER=%s\n' "$IMAP_USER"
   printf 'IMAP_PASSWORD=%s\n' "$IMAP_PASSWORD"
+  printf 'ANTHROPIC_API_KEY=%s\n' "$ANTHROPIC_API_KEY"
 } > "$ENV_FILE"
 docker run -d --name "$NAME" --net bridge --restart unless-stopped \
   -e TZ="$TZ_VALUE" -e HOST_OS=Unraid -e HOST_HOSTNAME="$(hostname)" -e HOST_CONTAINERNAME="$NAME" \
-  -e IMPORT_SINCE="$IMPORT_SINCE" -e POLL_MINUTES=60 -e ALLOWED_SENDERS=bca@bca.co.id -e PUID=99 -e PGID=100 \
+  -e IMPORT_SINCE="$IMPORT_SINCE" -e POLL_MINUTES=60 -e ALLOWED_SENDERS=bca@bca.co.id -e PUID=99 -e PGID=100 -e AI_DAILY_LIMIT=30 \
   --env-file "$ENV_FILE" \
   -l net.unraid.docker.managed=dockerman -l "net.unraid.docker.webui=http://[IP]:[PORT:8000]/" \
   -p "$PORT:8000/tcp" -v "$APPDATA:/data:rw" \

@@ -210,8 +210,12 @@ _thread: threading.Thread | None = None
 
 
 def _loop():
+    from . import ai_suggest
+
     while not _stop.is_set():
-        poll_once()
+        counts = poll_once()
+        if counts.get("imported") and ai_suggest.is_enabled():
+            ai_suggest.run(limit=10)  # suggest categories for any new merchants (suggestions only)
         _stop.wait(config.POLL_MINUTES * 60)
 
 

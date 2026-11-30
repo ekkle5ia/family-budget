@@ -210,6 +210,28 @@ Logins last 90 days per device.
 
 ---
 
+## Optional: AI-suggested categories
+
+The app can suggest a category for each new merchant, for example *"Kopi Kenangan → Dining
+(Indonesian coffee chain)"*. Each suggestion appears in **Settings → Rules → Needs a rule**, with an
+**Accept** button. Nothing is categorised until someone accepts.
+
+1. Create an API key at **https://console.anthropic.com**:
+   - **API Keys** → **Create Key**.
+   - Add a payment method and a monthly spend limit under **Billing**.
+2. On Unraid, go to **Docker** → **family-budget** → **Edit**.
+3. Paste the key into **Anthropic API key (optional)** and click **Apply**.
+4. In the app, open **Settings → Rules** and tap **Suggest categories**. From then on, new merchants
+   are looked up automatically after each hourly Gmail check.
+
+**What's sent:** only the merchant name, plus the city for QRIS payments. Amounts, dates, account
+numbers and transfers to people are never sent.
+
+**Cost:** each merchant is looked up once. Look-ups are capped at 30 a day; change this in
+**Show more settings → AI look-ups per day**.
+
+---
+
 ## Part 8: Troubleshooting
 
 | What you see | What to do |

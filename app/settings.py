@@ -65,10 +65,44 @@ def rules_page(request: Request, db: DB, test: str = ""):
         hit = next((r for r in enabled if rule_matches(r, test)), None)
         test_result = {"merchant": test, "rule": hit}
 
+    from . import ai_suggest
+    from .models import MerchantSuggestion
+
+    keys = {normalize(m) for m, _ in uncategorised}
+    suggestions = {s.merchant_key: s for s in db.scalars(
+        select(MerchantSuggestion).where(MerchantSuggestion.merchant_key.in_(keys)))} if keys else {}
+    waiting = sum(1 for k in keys if k not in suggestions)
+
     return templates.TemplateResponse(request, "settings_rules.html", {
         "tab": "rules", "rules": rules, "categories": categories, "match_types": MATCH_TYPES,
         "match_counts": match_counts, "uncategorised": uncategorised, "test_result": test_result,
+        "suggestions": suggestions, "normalize": normalize, "ai": {
+            "enabled": ai_suggest.is_enabled(), "status": ai_suggest.status, "waiting": waiting},
     })
+
+
+@router.post("/suggestions/run")
+def run_suggestions(request: Request):
+    from . import ai_suggest
+
+    if not ai_suggest.is_enabled():
+        flash(request, "AI suggestions are off. Add ANTHROPIC_API_KEY in the container settings.", "error")
+    elif ai_suggest.run_in_background(limit=15):
+        flash(request, "Looking up merchants… this takes a few seconds per merchant. Refresh the page to see suggestions.")
+    else:
+        flash(request, "A look-up is already running. Refresh in a moment.")
+    return _back()
+
+
+@router.post("/suggestions/{sid}/dismiss")
+def dismiss_suggestion(sid: int, db: DB):
+    from .models import MerchantSuggestion
+
+    s = db.get(MerchantSuggestion, sid)
+    if s:
+        s.status = "dismissed"
+        db.commit()
+    return _back()
 
 
 def _validate_rule(db: Session, pattern: str, match_type: str, category_id: int) -> str | None:

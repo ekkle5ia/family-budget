@@ -362,3 +362,11 @@ body.selecting .ledger .row-link { padding-left: 0; cursor: pointer; }
 .bulk-row .btn:disabled { opacity: .45; cursor: not-allowed; filter: none; }
 .bulkbar .check { min-height: 32px; font-size: 13px; }
 body.selecting .container { padding-bottom: calc(var(--nav-h) + 190px); }
+
+/* AI suggestions */
+.quick-rule .suggest { display: block; margin-top: 4px; font-size: 13px; }
+.quick-rule .suggest .tag { color: var(--link); border-color: currentColor; }
+.plain > li > .dismiss { margin: -8px 0 6px; }
+.plain > li > .dismiss .link { min-height: 28px; }
+button:disabled { cursor: not-allowed; opacity: .5; }
+.block-head .btn { white-space: nowrap; flex: none; }

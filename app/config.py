@@ -43,3 +43,9 @@ IMPORT_SINCE = os.environ.get("IMPORT_SINCE", "2026-11-25")  # first run imports
 POLL_MINUTES = max(1, int(os.environ.get("POLL_MINUTES", "60")))
 # Require Gmail's DKIM/DMARC verdict to confirm the email really came from the sender's domain.
 REQUIRE_EMAIL_AUTH = os.environ.get("REQUIRE_EMAIL_AUTH", "true").lower() not in ("0", "false", "no")
+
+# ---- AI category suggestions ----
+# Enabled when ANTHROPIC_API_KEY is set. Only the merchant name (and, for QRIS, the merchant's city) is sent.
+AI_SUGGESTIONS = bool(os.environ.get("ANTHROPIC_API_KEY"))
+AI_MODEL = os.environ.get("AI_MODEL", "claude-opus-5-5")
+AI_DAILY_LIMIT = int(os.environ.get("AI_DAILY_LIMIT", "30"))  # max merchant look-ups per day (cost guard)

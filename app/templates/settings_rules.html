@@ -15,20 +15,44 @@
 
 {% if uncategorised %}
 <section class="block block-tint">
-  <div class="label" style="margin-bottom: 6px">Needs a rule · {{ uncategorised|length }} merchant{{ "" if uncategorised|length == 1 else "s" }}</div>
+  <div class="block-head" style="margin-bottom: 6px">
+    <span class="label">Needs a rule · {{ uncategorised|length }} merchant{{ "" if uncategorised|length == 1 else "s" }}</span>
+    {% if ai.enabled %}
+    <form method="post" action="/settings/suggestions/run">
+      <button class="btn btn-ghost btn-sm" {% if ai.status.running or not ai.waiting %}disabled{% endif %}>
+        {{ "Looking up…" if ai.status.running else "Suggest categories" }}</button>
+    </form>
+    {% endif %}
+  </div>
+  {% if ai.enabled and ai.status.last_error %}<p class="error small">{{ ai.status.last_error }}</p>{% endif %}
   <ul class="plain">
     {% for m, n in uncategorised %}
+    {% set sg = suggestions.get(normalize(m)) %}
+    {% set show = sg and sg.status == "pending" and sg.category %}
     <li>
       <form method="post" action="/settings/rules/add" class="quick-rule">
         <input type="hidden" name="pattern" value="{{ m }}">
         <input type="hidden" name="match_type" value="contains">
         <input type="hidden" name="apply_now" value="1">
-        <span class="merchant"><b>{{ m }}</b><span class="mono small muted">{{ n }} expense{{ "" if n == 1 else "s" }}</span></span>
-        <span class="controls">{{ cat_select(label="Category for " ~ m) }}<button class="btn btn-ghost">Create rule</button></span>
+        <span class="merchant"><b>{{ m }}</b><span class="mono small muted">{{ n }} expense{{ "" if n == 1 else "s" }}</span>
+          {% if show %}
+          <span class="suggest"><span class="tag">AI</span> <strong>{{ sg.category.name }}</strong>
+            <span class="muted">· {{ sg.reason }}{% if sg.confidence != "high" %} ({{ sg.confidence }} confidence){% endif %}</span></span>
+          {% elif sg and sg.status == "unknown" %}
+          <span class="suggest muted small"><span class="tag">AI</span> Not recognised{% if sg.reason %}: {{ sg.reason }}{% endif %}</span>
+          {% elif sg and sg.status == "failed" %}
+          <span class="suggest muted small"><span class="tag">AI</span> Look-up failed</span>
+          {% endif %}
+        </span>
+        <span class="controls">{{ cat_select(sg.category_id if show else None, "Category for " ~ m) }}<button class="btn {{ '' if show else 'btn-ghost' }}">{{ "Accept" if show else "Create rule" }}</button></span>
       </form>
+      {% if show %}
+      <form method="post" action="/settings/suggestions/{{ sg.id }}/dismiss" class="dismiss"><button class="link small">Dismiss suggestion</button></form>
+      {% endif %}
     </li>
     {% endfor %}
   </ul>
+  {% if not ai.enabled %}<p class="muted small" style="margin: 8px 0 0">Tip: add an Anthropic API key in the container settings to get AI-suggested categories here.</p>{% endif %}
 </section>
 {% endif %}
 

@@ -67,3 +67,21 @@ class ProcessedEmail(Base):
     detail: Mapped[str] = mapped_column(Text, default="")
     expense_id: Mapped[int | None] = mapped_column(ForeignKey("expenses.id", ondelete="SET NULL"))
     processed_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class MerchantSuggestion(Base):
+    """An AI-suggested category for a merchant that has no rule yet. Suggestions only: a person
+    accepts one (which creates a rule) or dismisses it."""
+    __tablename__ = "merchant_suggestions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    merchant_key: Mapped[str] = mapped_column(String(200), unique=True)  # normalised merchant name
+    merchant: Mapped[str] = mapped_column(String(200))
+    category_id: Mapped[int | None] = mapped_column(ForeignKey("categories.id", ondelete="SET NULL"))
+    confidence: Mapped[str] = mapped_column(String(10), default="")       # high | medium | low
+    reason: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(12), default="pending")    # pending | dismissed | unknown | failed
+    used_web: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+    category: Mapped[Category | None] = relationship(lazy="joined")

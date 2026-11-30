@@ -6,6 +6,9 @@ A self-hosted family expense tracker for an Unraid server.
   OVO top-ups, and transfers) and records them as expenses automatically.
 - **Manual entry** for cash and everything else.
 - **Merchant rules** (Settings → Rules) put expenses into categories automatically.
+- **Optional AI suggestions**: with an Anthropic API key, new merchants get a suggested category
+  (Claude, with web search for unfamiliar names) that you accept with one tap. Only the merchant
+  name, plus the city for QRIS payments, is sent; never amounts, accounts or transfers to people.
 - **Reports**: 12-month totals, category trends, what changed vs last month, top merchants.
 - Light and dark themes; works well on phones.
 
@@ -98,6 +101,9 @@ database is copied consistently.
 | `ALLOWED_SENDERS` | `bca@bca.co.id` | Comma-separated trusted senders |
 | `REQUIRE_EMAIL_AUTH` | `true` | Require Gmail's DKIM/DMARC pass |
 | `IMAP_FOLDER` | *(auto: All Mail)* | Override the folder to search |
+| `ANTHROPIC_API_KEY` | *(empty = off)* | Enables AI-suggested categories for new merchants |
+| `AI_DAILY_LIMIT` | `30` | Max merchant look-ups per day (cost guard) |
+| `AI_MODEL` | `claude-opus-5-5` | Claude model used for suggestions |
 | `TZ` | `Asia/Jakarta` | Timezone |
 | `PUID` / `PGID` | `99` / `100` | Owner of the app-data files |
 | `SECRET_KEY` | *(auto, stored in app data)* | Session signing key |
