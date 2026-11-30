@@ -116,13 +116,19 @@ def expense_list(request: Request, db: DB, month: str | None = None, category: i
     month_total = sum(r[3] for r in rows) or 0
     breakdown = [{"id": cid if cid is not None else 0, "name": name or "Uncategorised",
                   "color": color or "#b9bec6", "amount": amt} for cid, name, color, amt in rows]
+    def shares(items):
+        for b in items:
+            b["pct"] = round(100 * b["amount"] / month_total) if month_total else 0
+            b["share"] = (b["amount"] / month_total) if month_total else 0
+
     if len(breakdown) > 6:
+        # Keep the bar readable: top 5 + one grey block. The block is NOT a category; the legend
+        # lets you expand it to see (and filter by) the categories inside.
         rest = breakdown[5:]
-        breakdown = breakdown[:5] + [{"id": None, "name": f"Other ({len(rest)})", "color": "#b9bec6",
-                                      "amount": sum(b["amount"] for b in rest)}]
-    for b in breakdown:
-        b["pct"] = round(100 * b["amount"] / month_total) if month_total else 0
-        b["share"] = (b["amount"] / month_total) if month_total else 0
+        shares(rest)
+        breakdown = breakdown[:5] + [{"id": None, "group": rest, "name": f"{len(rest)} smaller categories",
+                                      "color": "#b9bec6", "amount": sum(b["amount"] for b in rest)}]
+    shares(breakdown)
 
     days: list[dict] = []
     for e in expenses:

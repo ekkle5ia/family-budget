@@ -50,3 +50,19 @@ def test_month_filter_and_uncategorised(authed):
     authed.post("/expenses/save", data={"occurred_at": "2026-11-05T09:00", "amount": "20000", "merchant": "Nov shop"})
     nov = authed.get("/?month=2026-11&category=0").text
     assert "Nov shop" in nov and "Oct shop" not in nov
+
+
+def test_small_categories_group_expands_to_real_categories(authed):
+    """With more than 6 categories the legend folds the tail, but every folded category stays reachable."""
+    from app.db import SessionLocal
+    from app.models import Category
+    with SessionLocal() as s:
+        cats = [c.id for c in s.query(Category).order_by(Category.id).limit(8)]
+    for i, cid in enumerate(cats):
+        authed.post("/expenses/save", data={"occurred_at": "2026-11-0%dT09:00" % (i + 1),
+                                            "amount": str((10 - i) * 10000), "merchant": f"M{i}",
+                                            "category_id": str(cid)})
+    page = authed.get("/?month=2026-11").text
+    assert "+ 3 smaller categories" in page and "Other (" not in page
+    for cid in cats:
+        assert f"category={cid}" in page   # each category, including folded ones, links to its filter

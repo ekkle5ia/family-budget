@@ -17,12 +17,31 @@
   </div>
   <div class="legend">
     {% for b in breakdown %}
-    {% if b.id is not none %}<a class="legend-row" href="/?month={{ month }}&amp;category={{ b.id }}">{% else %}<div class="legend-row">{% endif %}
+    {% if b.group %}
+    <details class="legend-more">
+      <summary class="legend-row">
+        <span class="sw" style="{{ b.color | catvars }}"></span>
+        <span class="name">+ {{ b.name }} <span class="more-hint">show</span></span>
+        <span class="pct">{{ b.pct }}%</span>
+        <span class="val">{{ b.amount | num }}</span>
+      </summary>
+      {% for c in b.group %}
+      <a class="legend-row legend-sub" href="/?month={{ month }}&amp;category={{ c.id }}">
+        <span class="sw" style="{{ c.color | catvars }}"></span>
+        <span class="name">{{ c.name }}</span>
+        <span class="pct">{{ c.pct }}%</span>
+        <span class="val">{{ c.amount | num }}</span>
+      </a>
+      {% endfor %}
+    </details>
+    {% else %}
+    <a class="legend-row" href="/?month={{ month }}&amp;category={{ b.id }}">
       <span class="sw" style="{{ b.color | catvars }}"></span>
       <span class="name">{{ b.name }}</span>
       <span class="pct">{{ b.pct }}%</span>
       <span class="val">{{ b.amount | num }}</span>
-    {% if b.id is not none %}</a>{% else %}</div>{% endif %}
+    </a>
+    {% endif %}
     {% endfor %}
   </div>
   {% endif %}
