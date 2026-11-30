@@ -138,7 +138,7 @@ Continue with **Part 5**.
 | Gmail app password | the 16-letter code |
 | Import emails since | `2026-11-25` |
 
-   Click **Show more settings…** to see timezone (`Asia/Jakarta`), check interval (5 minutes), allowed sender (`bca@bca.co.id`) and PUID/PGID (99/100). The defaults are right.
+   Click **Show more settings…** to see timezone (`Asia/Jakarta`), check interval (60 minutes), allowed sender (`bca@bca.co.id`) and PUID/PGID (99/100). The defaults are right.
 4. Click **Apply**. Unraid downloads the image and starts the container. Click **Done** when it finishes.
 
 ---
@@ -156,7 +156,7 @@ Continue with **Part 5**.
    - Open **Settings → Rules**. *Needs a rule* lists the merchants with no category yet, such as the helper's name or new shops.
    - Pick a category and tap **Create rule**. From then on, that merchant is categorised automatically.
 
-From now on the app checks Gmail every 5 minutes by itself.
+From now on the app checks Gmail once an hour by itself. Tap **Check now** on Settings → Email any time you want it sooner.
 
 ---
 

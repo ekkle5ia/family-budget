@@ -72,7 +72,7 @@ cat > "$TEMPLATE_DIR/my-$NAME.xml" <<XML
   <Config Name="Gmail address" Target="IMAP_USER" Default="" Mode="" Description="Personal Gmail that receives myBCA notifications. Empty disables email reading." Type="Variable" Display="always" Required="false" Mask="false">$(xml "$IMAP_USER")</Config>
   <Config Name="Gmail app password" Target="IMAP_PASSWORD" Default="" Mode="" Description="16-character Google app password." Type="Variable" Display="always" Required="false" Mask="true">$(xml "$IMAP_PASSWORD")</Config>
   <Config Name="Import emails since" Target="IMPORT_SINCE" Default="2026-11-25" Mode="" Description="First run imports BCA emails from this date (YYYY-MM-DD)." Type="Variable" Display="always" Required="false" Mask="false">$IMPORT_SINCE</Config>
-  <Config Name="Check every (minutes)" Target="POLL_MINUTES" Default="5" Mode="" Description="How often to check Gmail." Type="Variable" Display="advanced" Required="false" Mask="false">5</Config>
+  <Config Name="Check every (minutes)" Target="POLL_MINUTES" Default="60" Mode="" Description="How often to check Gmail." Type="Variable" Display="advanced" Required="false" Mask="false">60</Config>
   <Config Name="Allowed senders" Target="ALLOWED_SENDERS" Default="bca@bca.co.id" Mode="" Description="Only emails from these addresses are read." Type="Variable" Display="advanced" Required="false" Mask="false">bca@bca.co.id</Config>
   <Config Name="Timezone" Target="TZ" Default="Asia/Jakarta" Mode="" Description="" Type="Variable" Display="advanced" Required="false" Mask="false">$TZ_VALUE</Config>
   <Config Name="PUID" Target="PUID" Default="99" Mode="" Description="" Type="Variable" Display="advanced" Required="false" Mask="false">99</Config>
@@ -92,7 +92,7 @@ chmod 600 "$ENV_FILE"
 } > "$ENV_FILE"
 docker run -d --name "$NAME" --net bridge --restart unless-stopped \
   -e TZ="$TZ_VALUE" -e HOST_OS=Unraid -e HOST_HOSTNAME="$(hostname)" -e HOST_CONTAINERNAME="$NAME" \
-  -e IMPORT_SINCE="$IMPORT_SINCE" -e POLL_MINUTES=5 -e ALLOWED_SENDERS=bca@bca.co.id -e PUID=99 -e PGID=100 \
+  -e IMPORT_SINCE="$IMPORT_SINCE" -e POLL_MINUTES=60 -e ALLOWED_SENDERS=bca@bca.co.id -e PUID=99 -e PGID=100 \
   --env-file "$ENV_FILE" \
   -l net.unraid.docker.managed=dockerman -l "net.unraid.docker.webui=http://[IP]:[PORT:8000]/" \
   -p "$PORT:8000/tcp" -v "$APPDATA:/data:rw" \

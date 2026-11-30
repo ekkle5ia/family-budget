@@ -94,7 +94,7 @@ database is copied consistently.
 | `IMAP_USER` | *(empty = off)* | Gmail address to read |
 | `IMAP_PASSWORD` | | Google app password |
 | `IMPORT_SINCE` | `2026-11-25` | Earliest email date to import |
-| `POLL_MINUTES` | `5` | How often Gmail is checked |
+| `POLL_MINUTES` | `60` | How often Gmail is checked |
 | `ALLOWED_SENDERS` | `bca@bca.co.id` | Comma-separated trusted senders |
 | `REQUIRE_EMAIL_AUTH` | `true` | Require Gmail's DKIM/DMARC pass |
 | `IMAP_FOLDER` | *(auto: All Mail)* | Override the folder to search |

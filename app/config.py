@@ -40,6 +40,6 @@ IMAP_PASSWORD = os.environ.get("IMAP_PASSWORD", "").replace(" ", "")  # Google s
 IMAP_FOLDER = os.environ.get("IMAP_FOLDER", "")
 ALLOWED_SENDERS = {s.strip().lower() for s in os.environ.get("ALLOWED_SENDERS", "bca@bca.co.id").split(",") if s.strip()}
 IMPORT_SINCE = os.environ.get("IMPORT_SINCE", "2026-11-25")  # first run imports emails from this date
-POLL_MINUTES = max(1, int(os.environ.get("POLL_MINUTES", "5")))
+POLL_MINUTES = max(1, int(os.environ.get("POLL_MINUTES", "60")))
 # Require Gmail's DKIM/DMARC verdict to confirm the email really came from the sender's domain.
 REQUIRE_EMAIL_AUTH = os.environ.get("REQUIRE_EMAIL_AUTH", "true").lower() not in ("0", "false", "no")
