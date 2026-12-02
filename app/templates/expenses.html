@@ -1,5 +1,42 @@
 {% extends "base.html" %}
 {% block content %}
+{% macro sugg_row(x) %}
+{% set sg = x.s %}
+<div class="sugg">
+  <div class="sugg-text">
+    <b>{{ sg.merchant }}</b>
+    <span class="sugg-cat"><span class="sw" style="{{ sg.category.color | catvars }}"></span>{{ sg.category.name }}</span>
+    <span class="muted small">{{ sg.reason }}{% if sg.confidence != "high" %} · {{ sg.confidence }} confidence{% endif %} · {{ x.count }} expense{{ "" if x.count == 1 else "s" }}, {{ x.total | num }}</span>
+  </div>
+  <div class="sugg-actions">
+    <form method="post" action="/suggestions/{{ sg.id }}/accept" class="sugg-accept">
+      <input type="hidden" name="month" value="{{ month }}">
+      <label class="sr-only" for="sg-{{ sg.id }}">Category for {{ sg.merchant }}</label>
+      <select name="category_id" id="sg-{{ sg.id }}">
+        {% for c in categories %}<option value="{{ c.id }}" {% if c.id == sg.category_id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+      </select>
+      <button class="btn btn-sm">Accept</button>
+    </form>
+    <form method="post" action="/suggestions/{{ sg.id }}/reject">
+      <input type="hidden" name="month" value="{{ month }}">
+      <button class="icon-btn icon-sm" aria-label="Reject suggestion for {{ sg.merchant }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </form>
+  </div>
+</div>
+{% endmacro %}
+
+{% if suggestions %}
+<section class="block block-tint suggestions" aria-label="AI category suggestions">
+  <div class="label" style="margin-bottom: 4px"><span class="tag ai-tag">AI</span> {{ suggestions|length }} category suggestion{{ "" if suggestions|length == 1 else "s" }}</div>
+  {% for x in suggestions[:3] %}{{ sugg_row(x) }}{% endfor %}
+  {% if suggestions|length > 3 %}
+  <details class="sugg-more"><summary>Show {{ suggestions|length - 3 }} more</summary>
+    {% for x in suggestions[3:] %}{{ sugg_row(x) }}{% endfor %}
+  </details>
+  {% endif %}
+</section>
+{% endif %}
+
 <div class="month-bar">
   <a href="/?month={{ prev_m }}" class="icon-btn" aria-label="Previous month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></a>
   <span class="month">{{ month_label }}</span>
@@ -78,7 +115,7 @@
       <span class="who">
         <b>{{ e.merchant or e.description or "(no merchant)" }}</b>
         <span>
-          {% if e.category %}<span class="sw" style="{{ e.category.color | catvars }}"></span>{{ e.category.name }}{% else %}<span class="tag tag-warn">Uncategorised</span>{% endif %}
+          {% if e.category %}<span class="sw" style="{{ e.category.color | catvars }}"></span>{{ e.category.name }}{% else %}<span class="tag tag-warn">Uncategorised</span>{% if ai_hint.get(norm(e.merchant)) %} <span class="ai-hint">AI: {{ ai_hint[norm(e.merchant)] }}</span>{% endif %}{% endif %}
           · {{ {"qris": "QRIS", "va_payment": "Virtual account", "transfer": "Transfer"}.get(e.email_kind, "BCA email") if e.source == "email" else "entered by hand" }}
           {% if excluded %}<span class="tag">not in total</span>{% endif %}
         </span>

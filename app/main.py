@@ -16,8 +16,8 @@ from . import config, mail_poller
 from .auth import check_password, require_login
 from .db import get_session, init_db
 from .formatting import parse_rupiah
-from .models import Category, Expense, Rule
-from .rules import apply_rules_to_all, categorise, remember_merchant
+from .models import Category, Expense, MerchantSuggestion, Rule
+from .rules import apply_rules_to_all, categorise, normalize, ordered_rules, remember_merchant, rule_matches
 from .settings import flash, router as settings_router
 from .templating import templates
 
@@ -136,6 +136,7 @@ def expense_list(request: Request, db: DB, month: str | None = None, category: i
             days.append({"date": e.occurred_at.date(), "items": []})
         days[-1]["items"].append(e)
     email_count = sum(1 for e in expenses if e.source == "email")
+    suggestions, hint_by_merchant = pending_suggestions(db)
 
     prev_m = f"{year - 1}-12" if mon == 1 else f"{year}-{mon - 1:02d}"
     next_m = f"{year + 1}-01" if mon == 12 else f"{year}-{mon + 1:02d}"
@@ -145,6 +146,9 @@ def expense_list(request: Request, db: DB, month: str | None = None, category: i
         {
             "expenses": expenses,
             "days": days,
+            "suggestions": suggestions,
+            "ai_hint": hint_by_merchant,
+            "norm": normalize,
             "breakdown": breakdown,
             "email_count": email_count,
             "total": total,
@@ -227,6 +231,55 @@ def save_expense(
         flash(request, f'Saved. "{expense.merchant}" will always go to {db.get(Category, new_cat).name}'
               + (f"; {others} other expense(s) updated." if others else "."))
     return RedirectResponse(f"/?month={when:%Y-%m}", status_code=303)
+
+
+def pending_suggestions(db: Session) -> tuple[list[dict], dict[str, str]]:
+    """AI suggestions still worth showing: pending, with a category, and the merchant still has
+    uncategorised expenses that no rule covers. Most money first."""
+    rows = list(db.scalars(select(MerchantSuggestion).where(
+        MerchantSuggestion.status == "pending", MerchantSuggestion.category_id.is_not(None))))
+    if not rows:
+        return [], {}
+    rules = ordered_rules(db)
+    out = []
+    for sg in rows:
+        if any(rule_matches(r, sg.merchant) for r in rules):
+            continue
+        n, total = db.execute(
+            select(func.count(), func.coalesce(func.sum(Expense.amount), 0))
+            .where(Expense.category_id.is_(None), func.upper(func.trim(Expense.merchant)) == sg.merchant_key)
+        ).one()
+        if n:
+            out.append({"s": sg, "count": n, "total": total})
+    out.sort(key=lambda x: -x["total"])
+    return out, {x["s"].merchant_key: x["s"].category.name for x in out}
+
+
+@app.post("/suggestions/{sid}/accept")
+def accept_suggestion(request: Request, sid: int, db: DB, category_id: Annotated[int, Form()],
+                      month: Annotated[str, Form()] = ""):
+    """Accept an AI suggestion (or a corrected category): save a merchant rule at the top and apply it."""
+    back = RedirectResponse(f"/?month={month}" if month else "/", status_code=303)
+    sg, category = db.get(MerchantSuggestion, sid), db.get(Category, category_id)
+    if not sg or not category:
+        flash(request, "That suggestion is no longer available.", "error")
+        return back
+    remember_merchant(db, sg.merchant, category.id)
+    sg.status = "accepted"
+    db.commit()
+    n = apply_rules_to_all(db)
+    flash(request, f'"{sg.merchant}" → {category.name}. {n} expense(s) categorised; future ones will be too.')
+    return back
+
+
+@app.post("/suggestions/{sid}/reject")
+def reject_suggestion(request: Request, sid: int, db: DB, month: Annotated[str, Form()] = ""):
+    sg = db.get(MerchantSuggestion, sid)
+    if sg:
+        sg.status = "dismissed"
+        db.commit()
+        flash(request, f'Suggestion for "{sg.merchant}" rejected. Categorise it yourself any time.')
+    return RedirectResponse(f"/?month={month}" if month else "/", status_code=303)
 
 
 @app.post("/expenses/bulk")

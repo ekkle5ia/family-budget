@@ -380,3 +380,22 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 .legend-more .more-hint { font-size: 12px; color: var(--link); margin-left: 4px; }
 .legend-more[open] .more-hint { display: none; }
 .legend-sub { padding-left: 18px; }
+
+/* AI suggestions panel at the top of the ledger */
+.suggestions { border-bottom: 1px solid var(--rule-strong); }
+.ai-tag { color: var(--link); border-color: currentColor; margin-right: 4px; }
+.sugg { display: grid; gap: 8px; padding: 12px 0; border-top: 1px dotted var(--dotted); }
+.suggestions > .sugg:first-of-type { border-top: 0; }
+.sugg-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sugg-text b { font-weight: 600; overflow-wrap: anywhere; }
+.sugg-cat { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
+.sugg-actions { display: flex; gap: 8px; align-items: center; }
+.sugg-accept { display: flex; gap: 8px; flex: 1; min-width: 0; }
+.sugg-accept select { flex: 1; min-width: 0; min-height: 36px; padding: 4px 8px; font-size: 14px; }
+.sugg-more > summary { cursor: pointer; color: var(--link); font-size: 13px; min-height: 36px; display: flex; align-items: center; list-style: none; }
+.sugg-more > summary::-webkit-details-marker { display: none; }
+.sugg-more[open] > summary { display: none; }
+.ai-hint { font-size: 11px; color: var(--link); }
+@media (min-width: 640px) {
+  .sugg { grid-template-columns: 1fr 360px; align-items: center; }
+}
