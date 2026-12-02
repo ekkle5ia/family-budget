@@ -131,3 +131,46 @@ def test_real_world_html_formatting(name):
     p = parse_mybca_email(html, is_html=True)
     for field, value in EXPECTED[name].items():
         assert getattr(p, field) == value, field
+
+
+# ---------- amount labels beyond the three original samples ----------
+
+def _email(lines: str) -> str:
+    head = "Hello FAMILY MEMBER,\nYou just made a transaction through myBCA.\n\nStatus\t:\tSuccessful\n" \
+           "Transaction Date\t:\t01 Dec 2026 09:15:00\n"
+    return head + lines + "Reference No.\t:\tTESTREF0000000001\n"
+
+
+def test_bca_to_bca_transfer_amount_label_plus_fee():
+    p = parse_mybca_email(_email("Transfer Type\t:\tTransfer to BCA Account\nBeneficiary Name\t:\tSOMEONE\n"
+                                 "Transfer Amount\t:\tIDR 150,000.00\nFee\t:\tIDR 0.00\n"))
+    assert (p.kind, p.amount, p.merchant) == ("transfer", 150_000, "SOMEONE")
+    p = parse_mybca_email(_email("Transfer Type\t:\tTransfer to BANK MANDIRI\nBeneficiary Name\t:\tSOMEONE\n"
+                                 "Transfer Amount\t:\tIDR 150,000.00\nTransfer Fee\t:\tIDR 2,500.00\n"))
+    assert p.amount == 152_500 and "Rp 2.500 fee" in p.description
+
+
+def test_bill_amount_ignores_admin_fee_and_prefers_total():
+    p = parse_mybca_email(_email("Transfer Type\t:\tTransfer to BCA Virtual Account\nCompany/Product Name\t:\tPLN POSTPAID\n"
+                                 "Admin Fee\t:\tIDR 2,500.00\nBill Amount\t:\tIDR 412,000.00\n"))
+    assert (p.kind, p.amount) == ("va_payment", 412_000)
+    p = parse_mybca_email(_email("Transfer Type\t:\tTransfer to BCA Virtual Account\nCompany/Product Name\t:\tPLN POSTPAID\n"
+                                 "Bill Amount\t:\tIDR 412,000.00\nAdmin Fee\t:\tIDR 2,500.00\nTotal Bill\t:\tIDR 414,500.00\n"))
+    assert p.amount == 414_500
+
+
+def test_indonesian_nominal_label():
+    p = parse_mybca_email(_email("Jenis Transfer\t:\tTransfer ke Rekening BCA\nBeneficiary Name\t:\tSOMEONE\n"
+                                 "Nominal\t:\tRp 75.000,00\n"))
+    assert p.amount == 75_000
+
+
+def test_amount_on_its_own_line_uses_largest_figure():
+    p = parse_mybca_email(_email("Transaction Type\t:\tQRIS Payment\nPayment to\t:\tWARUNG\n"
+                                 "Total Payment\n<b>IDR 48,500.00</b>\nTip IDR 1,500.00\n"))
+    assert p.amount == 48_500
+
+
+def test_no_amount_gives_clear_reason():
+    with pytest.raises(NotATransaction, match="no amount"):
+        parse_mybca_email(_email("Transaction Type\t:\tQRIS Payment\nPayment to\t:\tWARUNG\n"))

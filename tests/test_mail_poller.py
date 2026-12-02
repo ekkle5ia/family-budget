@@ -57,7 +57,12 @@ class FakeIMAP:
             return "OK", [b" ".join(str(u).encode() for u in self.mailbox)]
         if cmd == "FETCH":
             FakeIMAP.fetched_with.append(args[1])
-            return "OK", [(b"1 (UID 1 BODY[] {100}", self.mailbox[int(args[0])]), b")"]
+            raw = self.mailbox[int(args[0])]
+            if "HEADER.FIELDS" in args[1]:
+                import email as _e
+                mid = _e.message_from_bytes(raw).get("Message-ID", "")
+                return "OK", [(b"1 (UID 1 BODY[HEADER] {50}", f"Message-ID: {mid}\r\n\r\n".encode()), b")"]
+            return "OK", [(b"1 (UID 1 BODY[] {100}", raw), b")"]
         raise AssertionError(cmd)
 
     def logout(self):
@@ -91,7 +96,7 @@ def expense_count():
 def test_poll_imports_all_and_is_read_only(imap):
     counts = mail_poller.poll_once()
     assert counts == {"imported": 3} and expense_count() == 3
-    assert all(f == "(BODY.PEEK[])" for f in imap.fetched_with)  # never marks emails as read
+    assert all(f.startswith("(BODY.PEEK[") for f in imap.fetched_with)  # never marks emails as read
     with SessionLocal() as s:
         e = s.scalar(select(Expense).where(Expense.merchant == "HOUSEHOLD HELPER"))
         assert e.amount == 7_302_500 and e.source == "email" and e.email_kind == "transfer"
@@ -180,3 +185,14 @@ def test_diagnose_tool_masks_and_reports(imap, capsys):
     out = capsys.readouterr().out
     assert "matching emails=3" in out and "RESULT: OK" in out and "authentic: True" in out
     assert "20261125CENAIDJA00000000003" not in out  # long numbers masked
+
+
+def test_diagnose_errors_mode_picks_failed_emails(imap, capsys):
+    from app import diagnose
+    from app.models import ProcessedEmail as PE
+    with SessionLocal() as s:
+        s.add(PE(message_id="<a2@bca.co.id>", status="error", detail="ValueError: empty amount")); s.commit()
+    diagnose.main(3, only_failed=True)
+    out = capsys.readouterr().out
+    assert "failed/skipped emails on record: 1" in out and out.count("Subject:") == 1
+    assert all(f.startswith("(BODY.PEEK[") for f in imap.fetched_with)

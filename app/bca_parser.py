@@ -130,6 +130,50 @@ def _parse_date(value: str) -> datetime:
     raise NotATransaction(f"unrecognised transaction date: {value!r}")
 
 
+_MONEY_RE = re.compile(r"(?:IDR|Rp\.?)\s*([\d][\d.,]*)", re.I)
+_AMOUNT_WORDS = ("total", "amount", "nominal", "jumlah", "payment", "tagihan", "bayar")
+_NOT_AMOUNT_WORDS = ("fee", "biaya", "charge", "admin", "pan", "no", "rrn", "account", "rekening")
+
+
+def _money(value: str) -> int | None:
+    """'IDR 1,250,000.00' / 'Rp 50.000' / a bare '50,000' -> int; anything else -> None."""
+    value = value or ""
+    m = _MONEY_RE.search(value)
+    raw = m.group(1) if m else (value.strip() if re.fullmatch(r"\s*\d[\d.,]*\s*", value) else None)
+    if raw is None:
+        return None
+    try:
+        return parse_rupiah(raw)
+    except ValueError:
+        return None
+
+
+def _find_amount(f: dict[str, str], text: str, labels: tuple[str, ...]) -> tuple[int, str]:
+    """Find the transaction amount. Returns (amount, label it came from).
+
+    1. the known labels for this email type, in order;
+    2. any other label that looks like an amount (prefers ones with "total"), never fees/charges;
+    3. last resort: the largest IDR/Rp figure anywhere in the email (the total is always the largest).
+    """
+    for label in labels:
+        if (v := _money(f.get(label, ""))) is not None:
+            return v, label
+    found = []
+    for label, value in f.items():
+        words = re.split(r"[^a-z]+", label)
+        if any(w in label for w in _AMOUNT_WORDS) and not any(w in words for w in _NOT_AMOUNT_WORDS):
+            if _MONEY_RE.search(value) and (v := _money(value)) is not None:
+                found.append(("total" not in label, label, v))
+    if found:
+        _, label, v = sorted(found)[0]
+        return v, label
+    figures = [parse_rupiah(m.group(1)) for m in _MONEY_RE.finditer(text)]
+    figures = [x for x in figures if x > 0]
+    if figures:
+        return max(figures), "largest figure"
+    raise NotATransaction("no amount found in the email")
+
+
 # ---------- main entry point ----------
 
 def parse_mybca_email(body: str, is_html: bool = False) -> ParsedExpense:
@@ -160,24 +204,21 @@ def parse_mybca_email(body: str, is_html: bool = False) -> ParsedExpense:
     if "qris" in txn_type.lower():
         kind = "qris"
         merchant = _first(f, "payment to")
-        amount = parse_rupiah(_first(f, "total payment", "amount"))
+        amount, _ = _find_amount(f, text, ("total payment", "amount", "payment amount"))
         if loc := _first(f, "merchant location"):
             notes.append(loc)
     elif "virtual account" in transfer_type.lower():
         kind = "va_payment"
         merchant = _first(f, "company/product name", "name")
-        amount = parse_rupiah(_first(f, "total payment", "pay amount", "amount"))
+        amount, _ = _find_amount(f, text, ("total payment", "pay amount", "payment amount", "amount"))
         if desc := _first(f, "description"):
             notes.append(desc)
     elif transfer_type:
         kind = "transfer"
         merchant = _first(f, "beneficiary name", "name")
-        if total := _first(f, "total payment", "total amount"):
-            amount = parse_rupiah(total)
-        else:
-            amount = parse_rupiah(_first(f, "amount"))
-            fee_text = _first(f, "fee")
-            fee = parse_rupiah(fee_text) if fee_text else 0
+        amount, label = _find_amount(f, text, ("total payment", "total amount", "amount", "transfer amount", "nominal"))
+        if "total" not in label and label != "largest figure":   # a base amount: add the fee
+            fee = _money(_first(f, "fee", "transfer fee", "biaya")) or 0
             if fee:
                 amount += fee
                 notes.append(f"incl. {format_rupiah(fee)} fee")

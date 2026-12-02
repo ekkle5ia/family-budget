@@ -1,6 +1,7 @@
 """Show what the parser sees in the latest BCA email(s). Read-only; long numbers are masked.
 
 Run on Unraid:  docker exec family-budget python -m app.diagnose [count]
+                docker exec family-budget python -m app.diagnose errors   # the emails that failed
 """
 import email
 import email.policy
@@ -16,7 +17,16 @@ def mask(text: str) -> str:
     return re.sub(r"\d{6,}", lambda m: m.group()[:2] + "x" * (len(m.group()) - 4) + m.group()[-2:], text)
 
 
-def main(count: int = 1) -> None:
+def failed_message_ids() -> set[str]:
+    from sqlalchemy import select
+
+    from .db import SessionLocal
+    from .models import ProcessedEmail
+    with SessionLocal() as db:
+        return set(db.scalars(select(ProcessedEmail.message_id).where(ProcessedEmail.status.in_(("error", "skipped")))))
+
+
+def main(count: int = 1, only_failed: bool = False) -> None:
     if not (config.IMAP_USER and config.IMAP_PASSWORD):
         print("Gmail is not configured (IMAP_USER / IMAP_PASSWORD missing).")
         return
@@ -30,7 +40,20 @@ def main(count: int = 1) -> None:
             uids.extend(data[0].split())
     uids = sorted(set(uids), key=int)
     print(f"folder={folder!r} matching emails={len(uids)}")
-    for uid in uids[-count:]:
+    if only_failed:
+        wanted, picked = failed_message_ids(), []
+        print(f"failed/skipped emails on record: {len(wanted)}")
+        for uid in reversed(uids):  # newest first; read only the Message-ID header to find them
+            _, hdr = conn.uid("FETCH", uid, "(BODY.PEEK[HEADER.FIELDS (MESSAGE-ID)])")
+            raw = hdr[0][1].decode(errors="replace") if hdr and isinstance(hdr[0], tuple) else ""
+            if raw.split(":", 1)[-1].strip() in wanted:
+                picked.append(uid)
+            if len(picked) >= count:
+                break
+        uids = list(reversed(picked))
+    else:
+        uids = uids[-count:]
+    for uid in uids:
         _, data = conn.uid("FETCH", uid, "(BODY.PEEK[])")
         msg = email.message_from_bytes(data[0][1], policy=email.policy.default)
         sender = sender_address(msg)
@@ -56,4 +79,8 @@ def main(count: int = 1) -> None:
 
 
 if __name__ == "__main__":
-    main(int(sys.argv[1]) if len(sys.argv) > 1 else 1)
+    args = sys.argv[1:]
+    if args and args[0] == "errors":
+        main(int(args[1]) if len(args) > 1 else 3, only_failed=True)
+    else:
+        main(int(args[0]) if args else 1)
