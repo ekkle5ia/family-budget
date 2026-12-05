@@ -1,0 +1,17 @@
+Hello FAMILY MEMBER,
+You just made a transaction through myBCA.
+Here are the details of your transaction :
+
+Status	:	Successful
+Transaction Date	:	05 Dec 2026 20:02:56
+Transaction Type	:	Flazz Top Up
+Flazz Card Number	:	0145000000000000
+Source of Fund	:	7105****00
+Top Up Amount	:	IDR 200,000.00
+Reference No.	:	00000CAD-0000-4315-927D-000000000004
+Please save this email as your transaction reference.
+If you do not recognize this transaction, immediately contact Halo BCA at 1500888.
+
+Best Regards,
+
+PT Bank Central Asia Tbk

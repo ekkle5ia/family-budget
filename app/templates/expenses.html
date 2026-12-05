@@ -116,7 +116,7 @@
         <b>{{ e.merchant or e.description or "(no merchant)" }}</b>
         <span>
           {% if e.category %}<span class="sw" style="{{ e.category.color | catvars }}"></span>{{ e.category.name }}{% else %}<span class="tag tag-warn">Uncategorised</span>{% if ai_hint.get(norm(e.merchant)) %} <span class="ai-hint">AI: {{ ai_hint[norm(e.merchant)] }}</span>{% endif %}{% endif %}
-          · {{ {"qris": "QRIS", "va_payment": "Virtual account", "transfer": "Transfer"}.get(e.email_kind, "BCA email") if e.source == "email" else "entered by hand" }}
+          · {{ {"qris": "QRIS", "va_payment": "Virtual account", "transfer": "Transfer", "topup": "Top-up", "other": "BCA"}.get(e.email_kind, "BCA email") if e.source == "email" else "entered by hand" }}
           {% if excluded %}<span class="tag">not in total</span>{% endif %}
         </span>
       </span>

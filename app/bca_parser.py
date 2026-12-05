@@ -226,8 +226,23 @@ def parse_mybca_email(body: str, is_html: bool = False) -> ParsedExpense:
             notes.insert(0, remarks)
         method = _first(f, "transfer method")
         notes.append(f"{transfer_type} via {method}" if method else transfer_type)
+    elif "flazz" in txn_type.lower():
+        # BCA Flazz prepaid card top-up (toll roads, transit, parking, some shops)
+        kind = "topup"
+        merchant = "BCA Flazz top-up"
+        amount, _ = _find_amount(f, text, ("top up amount", "total payment", "amount"))
+    elif txn_type:
+        # Any other myBCA transaction type (e-wallet top-ups, bill payments, ...): record it rather than
+        # skip it. Merchant = the payee if the email names one, else the transaction type itself.
+        kind = "other"
+        # (never "customer name": that is the account holder, not the payee)
+        merchant = _first(f, "payment to", "company/product name", "merchant name", "biller name",
+                          "beneficiary name") or txn_type
+        amount, _ = _find_amount(f, text, ("total payment", "top up amount", "payment amount", "amount"))
+        if merchant != txn_type:
+            notes.append(txn_type)
     else:
-        raise NotATransaction(f"unsupported myBCA transaction type: {txn_type or transfer_type or 'unknown'!r}")
+        raise NotATransaction("unsupported myBCA email: no transaction type")
 
     if amount <= 0:
         raise NotATransaction("zero amount")

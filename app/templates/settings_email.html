@@ -39,7 +39,7 @@
       <dt>Merchant</dt><dd>{{ e.merchant }}</dd>
       <dt>Amount</dt><dd>{{ e.amount | rupiah }}</dd>
       <dt>Date</dt><dd>{{ e.occurred_at.strftime("%d %b %Y, %H:%M") }}</dd>
-      <dt>Type</dt><dd>{{ {"qris": "QRIS payment", "va_payment": "Virtual account payment", "transfer": "Transfer"}.get(e.email_kind, e.email_kind) }}</dd>
+      <dt>Type</dt><dd>{{ {"qris": "QRIS payment", "va_payment": "Virtual account payment", "transfer": "Transfer", "topup": "Top-up", "other": "BCA"}.get(e.email_kind, e.email_kind) }}</dd>
       <dt>Category</dt><dd>{{ e.category.name if e.category else "Uncategorised" }}</dd>
       {% if e.description %}<dt>Note</dt><dd>{{ e.description }}</dd>{% endif %}
     </dl>

@@ -27,6 +27,9 @@ def as_html(text: str) -> str:
 
 
 EXPECTED = {
+    "mybca_flazz_topup.txt": dict(kind="topup", merchant="BCA Flazz top-up", amount=200_000,
+                                  occurred_at=datetime(2026, 12, 5, 20, 2, 56),
+                                  reference="00000CAD-0000-4315-927D-000000000004", description=""),
     "mybca_qris.txt": dict(kind="qris", merchant="VaultAutoMuseum", amount=224_000,
                            occurred_at=datetime(2026, 11, 28, 15, 29, 57),
                            reference="9527120261128152954000QRS0000000002",
@@ -174,3 +177,11 @@ def test_amount_on_its_own_line_uses_largest_figure():
 def test_no_amount_gives_clear_reason():
     with pytest.raises(NotATransaction, match="no amount"):
         parse_mybca_email(_email("Transaction Type\t:\tQRIS Payment\nPayment to\t:\tWARUNG\n"))
+
+
+def test_unknown_transaction_type_is_recorded_not_skipped():
+    p = parse_mybca_email(_email("Transaction Type\tEWALLET\n".replace("\tEWALLET", "\t:\tGoPay Top Up")
+                                 + "Customer Name\t:\tFAMILY MEMBER\nTop Up Amount\t:\tIDR 100,000.00\n"))
+    assert (p.kind, p.amount, p.merchant) == ("other", 100_000, "GoPay Top Up")  # not the customer's own name
+    p = parse_mybca_email(_email("Transaction Type\t:\tPLN Postpaid Payment\nBill Amount\t:\tIDR 412,000.00\n"))
+    assert (p.kind, p.merchant, p.amount) == ("other", "PLN Postpaid Payment", 412_000)
