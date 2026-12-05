@@ -302,3 +302,120 @@ def import_email(request: Request, db: DB, body: Annotated[str, Form()]):
         expense, created = record_parsed(db, parsed)
         result = {"ok": True, "created": created, "expense": expense}
     return templates.TemplateResponse(request, "settings_email.html", _email_context(db, result))
+
+
+# ---------- bank statement import (catches debit-card / QR / ATM spending that sends no email) ----------
+
+import json as _json
+import re as _re
+import secrets as _secrets
+
+from fastapi import File, UploadFile
+
+MAX_PDF_BYTES = 15 * 1024 * 1024
+
+
+def _imports_dir():
+    from . import config
+    d = config.DATA_DIR / "imports"
+    d.mkdir(exist_ok=True)
+    return d
+
+
+def _import_file(token: str):
+    if not _re.fullmatch(r"[0-9a-f]{32}", token):
+        raise HTTPException(404)
+    path = _imports_dir() / f"{token}.json"
+    if not path.exists():
+        raise HTTPException(404)
+    return path
+
+
+@router.get("/statement", response_class=HTMLResponse)
+def statement_page(request: Request):
+    return templates.TemplateResponse(request, "settings_statement.html", {"tab": "statement", "error": None})
+
+
+@router.post("/statement", response_class=HTMLResponse)
+async def statement_upload(request: Request, file: Annotated[UploadFile, File()],
+                           password: Annotated[str, Form()] = ""):
+    from .statement import StatementError, parse_statement
+    import io
+
+    data = await file.read(MAX_PDF_BYTES + 1)
+    error = None
+    if len(data) > MAX_PDF_BYTES:
+        error = "That file is too large for a bank statement (over 15 MB)."
+    elif not data.startswith(b"%PDF"):
+        error = "Please choose the statement PDF downloaded from BCA."
+    if not error:
+        try:
+            st = parse_statement(io.BytesIO(data), password)   # the PDF itself is never saved
+        except StatementError as exc:
+            error = f"Couldn't read that statement: {exc}."
+    if error:
+        return templates.TemplateResponse(request, "settings_statement.html",
+                                          {"tab": "statement", "error": error}, status_code=400)
+    for old in _imports_dir().glob("*.json"):          # tidy abandoned previews
+        old.unlink(missing_ok=True)
+    token = _secrets.token_hex(16)
+    (_imports_dir() / f"{token}.json").write_text(_json.dumps(st.to_dict()))
+    return RedirectResponse(f"/settings/statement/review/{token}", status_code=303)
+
+
+@router.get("/statement/review/{token}", response_class=HTMLResponse)
+def statement_review(request: Request, token: str, db: DB):
+    from .statement import Statement, find_duplicates
+
+    st = Statement.from_dict(_json.loads(_import_file(token).read_text()))
+    find_duplicates(db, st)
+    groups: dict[str, list] = {}
+    for i, row in enumerate(st.rows):
+        groups.setdefault(row.date, []).append((i, row))
+    counts = {
+        "new": sum(1 for r in st.rows if r.selected),
+        "dup": sum(1 for r in st.rows if r.duplicate_of),
+        "atm": sum(1 for r in st.rows if r.kind == "atm" and not r.duplicate_of),
+    }
+    from datetime import date as _date
+    return templates.TemplateResponse(request, "settings_statement_review.html", {
+        "tab": "statement", "st": st, "token": token, "groups": groups, "counts": counts,
+        "period": _date(st.year, st.month, 1).strftime("%B %Y"),
+        "kinds": {"qris": "QR", "card": "Debit card", "va_payment": "Virtual account", "transfer": "Transfer",
+                  "topup": "Top-up", "atm": "ATM", "fee": "Bank fee", "other": "Other"},
+    })
+
+
+@router.post("/statement/review/{token}")
+async def statement_import(request: Request, token: str, db: DB):
+    from datetime import datetime as _dt
+
+    from .models import Expense
+    from .rules import categorise, ordered_rules
+    from .statement import Statement
+
+    path = _import_file(token)
+    st = Statement.from_dict(_json.loads(path.read_text()))
+    form = await request.form()
+    chosen = {int(i) for i in form.getlist("rows") if str(i).isdigit()}
+    rules = ordered_rules(db)
+    known = set(db.scalars(select(Expense.external_ref).where(Expense.external_ref.is_not(None))))
+    added = 0
+    for i, row in enumerate(st.rows):
+        if i not in chosen or row.external_ref in known:
+            continue
+        e = Expense(occurred_at=_dt.fromisoformat(row.date), amount=row.amount, merchant=row.merchant,
+                    description=row.description, source="statement", email_kind=row.kind,
+                    external_ref=row.external_ref)
+        categorise(db, e, rules)
+        db.add(e)
+        added += 1
+    db.commit()
+    path.unlink(missing_ok=True)
+
+    from . import ai_suggest
+    if added and ai_suggest.is_enabled():
+        ai_suggest.run_in_background(limit=15)
+    flash(request, f"Imported {added} expense(s) from the {st.month:02d}/{st.year} statement."
+          + (" AI suggestions for new merchants will appear shortly." if added and ai_suggest.is_enabled() else ""))
+    return RedirectResponse(f"/?month={st.year}-{st.month:02d}", status_code=303)

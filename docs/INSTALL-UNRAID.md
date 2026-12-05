@@ -210,6 +210,22 @@ Logins last 90 days per device.
 
 ---
 
+## Monthly: import the bank statement
+
+BCA doesn't email debit-card purchases, ATM withdrawals or bank fees. Once a month:
+1. In **myBCA** or **KlikBCA**, download the account statement (Rekening Tahapan PDF) for last month.
+2. In the app, go to **Settings → Statement**. Choose the PDF and enter its password if it has one.
+   Then tap **Read statement**.
+3. Check the preview:
+   - **✓** means the app read every debit and the total matches the bank's.
+   - New transactions are ticked.
+   - Anything already recorded from emails is unticked.
+   - ATM withdrawals are unticked. Tick them if you don't record cash spending by hand.
+4. Tap **Import**. Rules and AI suggestions categorise the new expenses. Importing the same statement
+   again adds nothing.
+
+---
+
 ## Optional: AI-suggested categories
 
 The app can suggest a category for each new merchant, for example *"Kopi Kenangan → Dining

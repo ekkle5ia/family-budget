@@ -399,3 +399,17 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 @media (min-width: 640px) {
   .sugg { grid-template-columns: 1fr 360px; align-items: center; }
 }
+
+/* statement import review */
+.check-ok { color: var(--ok); font-weight: 600; margin: 8px 0; }
+.stmt-row { display: grid; grid-template-columns: 28px 1fr auto; gap: 10px; align-items: start; padding: 10px 20px; margin: 0; border-bottom: 1px solid var(--rule); cursor: pointer; color: var(--ink); }
+.stmt-row:hover { background: var(--bg-2); }
+.stmt-row input { width: 20px; height: 20px; min-height: 0; margin: 2px 0 0; accent-color: var(--accent); }
+.stmt-row .who { min-width: 0; }
+.stmt-row .who b { display: block; font-weight: 500; overflow-wrap: anywhere; }
+.stmt-row .who > span { display: block; font-size: 12px; color: var(--muted); }
+.stmt-row .val { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stmt-row.is-dup b, .stmt-row.is-dup .val { color: var(--muted); }
+.stmt-bar { position: sticky; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--rule-strong); z-index: 5; }
+.stmt-bar-inner { display: flex; justify-content: flex-end; gap: 10px; padding: 10px 20px; }
+.tag { white-space: nowrap; }

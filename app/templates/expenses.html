@@ -111,12 +111,12 @@
   <div class="row{{ ' excluded' if excluded }}{{ ' uncat' if not e.category }}">
     <label class="pick"><input type="checkbox" name="ids" value="{{ e.id }}" aria-label="Select {{ e.merchant or 'expense' }}, {{ e.amount | num }}"></label>
     <a href="/expenses/{{ e.id }}" class="row-link">
-      <span class="time">{{ e.occurred_at.strftime("%H:%M") }}</span>
+      <span class="time">{{ "—" if e.source == "statement" else e.occurred_at.strftime("%H:%M") }}</span>
       <span class="who">
         <b>{{ e.merchant or e.description or "(no merchant)" }}</b>
         <span>
           {% if e.category %}<span class="sw" style="{{ e.category.color | catvars }}"></span>{{ e.category.name }}{% else %}<span class="tag tag-warn">Uncategorised</span>{% if ai_hint.get(norm(e.merchant)) %} <span class="ai-hint">AI: {{ ai_hint[norm(e.merchant)] }}</span>{% endif %}{% endif %}
-          · {{ {"qris": "QRIS", "va_payment": "Virtual account", "transfer": "Transfer", "topup": "Top-up", "other": "BCA"}.get(e.email_kind, "BCA email") if e.source == "email" else "entered by hand" }}
+          · {{ {"qris": "QRIS", "va_payment": "Virtual account", "transfer": "Transfer", "topup": "Top-up", "other": "BCA", "card": "Debit card", "atm": "ATM", "fee": "Bank fee"}.get(e.email_kind, "BCA") ~ (" · statement" if e.source == "statement" else "") if e.source in ("email", "statement") else "entered by hand" }}
           {% if excluded %}<span class="tag">not in total</span>{% endif %}
         </span>
       </span>

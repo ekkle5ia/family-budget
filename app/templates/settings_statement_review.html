@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Review statement · Family Budget{% endblock %}
+{% block content %}
+{% include "settings_tabs.html" %}
+
+<section class="block">
+  <div class="label">Statement · {{ period }} · account ending {{ st.account_tail }}</div>
+  {% if st.checksum_ok %}
+  <p class="check-ok">✓ Read {{ st.debit_count }} debits totalling Rp {{ st.debit_total | num }}, matching the bank's own total.</p>
+  {% elif st.summary_total is not none %}
+  <p class="error">⚠ The bank's total is Rp {{ st.summary_total | num }} ({{ st.summary_count }} debits), but {{ st.debit_count }} debits totalling Rp {{ st.debit_total | num }} were read. Some lines may be missing; check the list before importing.</p>
+  {% else %}
+  <p class="muted">Read {{ st.debit_count }} debits totalling Rp {{ st.debit_total | num }} (this statement has no summary to check against).</p>
+  {% endif %}
+  <p class="muted" style="margin-bottom: 0"><strong>{{ counts.new }}</strong> new and ticked · <strong>{{ counts.dup }}</strong> already recorded{% if counts.atm %} · <strong>{{ counts.atm }}</strong> ATM withdrawal{{ "" if counts.atm == 1 else "s" }} left unticked{% endif %}.</p>
+</section>
+
+<form method="post" action="/settings/statement/review/{{ token }}" id="stmt-form">
+  <div class="ledger-head">
+    <span class="label">Choose what to import</span>
+    <span class="bulk-quick">
+      <button type="button" class="link" id="tick-new">Tick all new</button>
+      <button type="button" class="link" id="tick-none">Untick all</button>
+    </span>
+  </div>
+  {% for day, items in groups.items() %}
+  <div class="day"><span>{{ day[8:10] }}/{{ day[5:7] }}</span></div>
+  {% for i, r in items %}
+  <label class="stmt-row{{ ' is-dup' if r.duplicate_of }}">
+    <input type="checkbox" name="rows" value="{{ i }}" {% if r.selected %}checked{% endif %} data-new="{{ '0' if r.duplicate_of else '1' }}">
+    <span class="who">
+      <b>{{ r.merchant }}</b>
+      <span>{{ kinds.get(r.kind, r.kind) }}{% if r.description %} · {{ r.description }}{% endif %}
+        {% if r.duplicate_of %}<span class="tag">already recorded</span> <span class="muted">{{ r.duplicate_of }}</span>{% endif %}
+        {% if r.note and not r.duplicate_of %}<span class="muted"> · {{ r.note }}</span>{% endif %}
+      </span>
+    </span>
+    <span class="val">{{ r.amount | num }}</span>
+  </label>
+  {% endfor %}
+  {% endfor %}
+  <div class="stmt-bar">
+    <div class="stmt-bar-inner">
+      <a href="/settings/statement" class="btn btn-ghost">Cancel</a>
+      <button class="btn" id="stmt-submit">Import {{ counts.new }} selected</button>
+    </div>
+  </div>
+</form>
+<script>
+  (function () {
+    var form = document.getElementById("stmt-form"), btn = document.getElementById("stmt-submit");
+    var boxes = form.querySelectorAll('input[name="rows"]');
+    function update() { var n = form.querySelectorAll('input[name="rows"]:checked').length; btn.textContent = "Import " + n + " selected"; btn.disabled = !n; }
+    form.addEventListener("change", update);
+    document.getElementById("tick-new").addEventListener("click", function () { boxes.forEach(function (b) { b.checked = b.dataset.new === "1"; }); update(); });
+    document.getElementById("tick-none").addEventListener("click", function () { boxes.forEach(function (b) { b.checked = false; }); update(); });
+    update();
+  })();
+</script>
+{% endblock %}

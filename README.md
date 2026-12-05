@@ -5,6 +5,9 @@ A self-hosted family expense tracker for an Unraid server.
 - **Reads myBCA notification emails** from Gmail (QRIS payments, virtual-account payments such as
   OVO top-ups, and transfers) and records them as expenses automatically.
 - **Manual entry** for cash and everything else.
+- **Bank statement import** (Settings → Statement): upload the monthly BCA statement PDF to add what
+  emails don't cover (debit-card and QR purchases, bank fees, Flazz top-ups). Shows a preview, checks the
+  bank's own total, skips anything already recorded, and never stores the PDF.
 - **Merchant rules** (Settings → Rules) put expenses into categories automatically.
 - **Optional AI suggestions**: with an Anthropic API key, new merchants get a suggested category
   (Claude, with web search for unfamiliar names) that you accept with one tap. Only the merchant
