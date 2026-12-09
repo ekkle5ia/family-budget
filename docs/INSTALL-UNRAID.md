@@ -240,7 +240,13 @@ The app can suggest a category for each new merchant, for example *"Kopi Kenanga
 4. In the app, open **Settings → Rules** and tap **Suggest categories**. From then on, new merchants
    are looked up automatically after each hourly Gmail check.
 
-**What's sent:** only the merchant name, plus the city for QRIS payments. Amounts, dates, account
+**Receipts:** with the key set, the **+** page and the Ledger get a **Scan a receipt** button.
+Take a photo, and Claude fills in the expense and suggests a category for you to check before saving.
+If the same amount is already recorded around that date (from an email or statement), you can attach
+the receipt to that expense instead. On iPhone, if photos are saved as HEIC, set
+**Settings → Camera → Formats → Most Compatible**.
+
+**What's sent:** for receipts, the receipt image. For merchant suggestions, only the merchant name, plus the city for QRIS payments. Amounts, dates, account
 numbers and transfers to people are never sent.
 
 **Cost:** each merchant is looked up once. Look-ups are capped at 30 a day; change this in

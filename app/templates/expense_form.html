@@ -6,8 +6,65 @@
   {% if e and e.source == "email" %}<span class="tag">From BCA email</span>{% endif %}</div>
 <div class="block narrow" style="border-bottom:0; padding-top: 4px">
   {% if error %}<p class="error">{{ error }}</p>{% endif %}
+
+  {% if not e and ai_enabled and not receipt %}
+  <form method="post" action="/receipts/scan" enctype="multipart/form-data" class="scan-box" id="scan-form">
+    <label class="scan-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+      <span id="scan-label">Scan a receipt</span>
+      <input type="file" name="file" accept="image/*,application/pdf" class="sr-only" id="scan-file">
+    </label>
+    <span class="muted small">Take or choose a photo. Claude fills in the form and suggests a category.</span>
+    <noscript><button class="btn btn-sm">Read receipt</button></noscript>
+  </form>
+  <script>
+    document.getElementById("scan-file").addEventListener("change", function () {
+      if (!this.files.length) return;
+      document.getElementById("scan-label").textContent = "Reading receipt…";
+      document.getElementById("scan-form").classList.add("busy");
+      document.getElementById("scan-form").submit();
+    });
+  </script>
+  {% endif %}
+
+  {% if receipt %}
+  <div class="receipt-box">
+    <div class="label"><span class="tag ai-tag">AI</span> Read from your receipt</div>
+    <p style="margin: 6px 0 0">Suggested category: <strong>{{ receipt.category or "none (pick one)" }}</strong>{% if receipt.confidence != "high" %} <span class="muted">({{ receipt.confidence }} confidence)</span>{% endif %}<br>
+      <span class="muted small">{{ receipt.reason }}</span></p>
+    {% if matches %}
+    <div class="matches">
+      <p class="small" style="margin: 10px 0 4px"><strong>Already recorded?</strong> These have the same amount around that time:</p>
+      {% for m in matches %}
+      <form method="post" action="/receipts/attach" class="match-row">
+        <input type="hidden" name="expense_id" value="{{ m.id }}">
+        <input type="hidden" name="receipt_token" value="{{ receipt.token }}">
+        <input type="hidden" name="category_id" value="{{ receipt.category_id or '' }}">
+        <input type="hidden" name="items" value="{{ receipt.items }}">
+        <input type="hidden" name="remember" value="1">
+        <span><b>{{ m.merchant or "(no merchant)" }}</b> <span class="muted small">{{ m.occurred_at.strftime("%d %b") }} · {{ m.amount | num }}{% if m.category %} · {{ m.category.name }}{% endif %}</span></span>
+        <button class="btn btn-sm">Use receipt for this</button>
+      </form>
+      {% endfor %}
+      <p class="muted small" style="margin: 6px 0 0">Or check the details below and save it as a new expense.</p>
+    </div>
+    {% else %}
+    <p class="muted small" style="margin: 8px 0 0">Check the details below, then save.</p>
+    {% endif %}
+  </div>
+  {% elif form.receipt_token %}
+  <p class="muted small">The receipt photo will be attached when you save.</p>
+  {% endif %}
+
+  {% if has_receipt %}
+  <a href="/receipts/{{ e.id }}" class="receipt-thumb" target="_blank" rel="noopener">
+    <img src="/receipts/{{ e.id }}" alt="Receipt for this expense" loading="lazy"><span class="small">View receipt</span>
+  </a>
+  {% endif %}
+
   <form method="post" action="/expenses/save">
     {% if e %}<input type="hidden" name="expense_id" value="{{ e.id }}">{% endif %}
+    {% if form.receipt_token %}<input type="hidden" name="receipt_token" value="{{ form.receipt_token }}">{% endif %}
     <label><span class="label">Amount (Rp)</span>
       <input name="amount" class="amount-input" inputmode="numeric" required placeholder="50.000" autocomplete="off"
              value="{{ form.amount if form.amount is defined else (e.amount | num if e else '') }}">

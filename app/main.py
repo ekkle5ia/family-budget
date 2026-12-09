@@ -147,6 +147,7 @@ def expense_list(request: Request, db: DB, month: str | None = None, category: i
             "expenses": expenses,
             "days": days,
             "suggestions": suggestions,
+            "ai_enabled": config.AI_SUGGESTIONS,
             "ai_hint": hint_by_merchant,
             "norm": normalize,
             "breakdown": breakdown,
@@ -162,8 +163,12 @@ def expense_list(request: Request, db: DB, month: str | None = None, category: i
     )
 
 
-def _form_context(db: Session, expense: Expense | None, error: str | None = None, form: dict | None = None):
-    return {"expense": expense, "categories": active_categories(db), "error": error, "form": form or {}}
+def _form_context(db: Session, expense: Expense | None, error: str | None = None, form: dict | None = None,
+                  receipt: dict | None = None, matches: list | None = None):
+    from . import receipts
+    return {"expense": expense, "categories": active_categories(db), "error": error, "form": form or {},
+            "receipt": receipt, "matches": matches or [], "ai_enabled": receipts.is_enabled(),
+            "has_receipt": bool(expense and receipts.receipt_path(expense.id).exists())}
 
 
 @app.get("/expenses/new", response_class=HTMLResponse)
@@ -190,9 +195,11 @@ def save_expense(
     category_id: Annotated[str, Form()] = "",
     expense_id: Annotated[str, Form()] = "",
     remember: Annotated[str, Form()] = "",
+    receipt_token: Annotated[str, Form()] = "",
 ):
     expense = db.get(Expense, int(expense_id)) if expense_id else None
     form = dict(occurred_at=occurred_at, amount=amount, merchant=merchant, description=description,
+                receipt_token=receipt_token,
                 category_id=category_id)
     try:
         parsed_amount = parse_rupiah(amount)
@@ -226,6 +233,9 @@ def save_expense(
 
     remembered = bool(remember and new_cat is not None and remember_merchant(db, expense.merchant, new_cat))
     db.commit()
+    if receipt_token:
+        from . import receipts
+        receipts.attach(receipt_token, expense.id)
     if remembered:
         others = apply_rules_to_all(db)  # same merchant elsewhere follows (hand-picked categories untouched)
         flash(request, f'Saved. "{expense.merchant}" will always go to {db.get(Category, new_cat).name}'
@@ -316,11 +326,100 @@ def bulk_categorise(
 def delete_expense(expense_id: int, db: DB):
     expense = db.get(Expense, expense_id)
     if expense:
+        from . import receipts
         month = f"{expense.occurred_at:%Y-%m}"
         db.delete(expense)
         db.commit()
+        receipts.receipt_path(expense_id).unlink(missing_ok=True)
         return RedirectResponse(f"/?month={month}", status_code=303)
     return RedirectResponse("/", status_code=303)
+
+
+# ---------- receipts (Claude reads a photo/PDF and pre-fills the expense) ----------
+
+@app.post("/receipts/scan", response_class=HTMLResponse)
+async def scan_receipt(request: Request, db: DB):
+    from starlette.datastructures import UploadFile   # what request.form() returns
+
+    from . import receipts
+
+    if not receipts.is_enabled():
+        flash(request, "Receipt reading needs an Anthropic API key in the container settings.", "error")
+        return RedirectResponse("/expenses/new", status_code=303)
+    form = await request.form()
+    upload = form.get("file")
+    if not isinstance(upload, UploadFile) or not upload.filename:
+        return templates.TemplateResponse(request, "expense_form.html",
+                                          _form_context(db, None, "Choose a photo of the receipt first."), status_code=400)
+    data = await upload.read(receipts.MAX_UPLOAD + 1)
+    cats = active_categories(db)
+    try:
+        content, media_type, jpeg = receipts.prepare(data)
+    except receipts.ReceiptError as exc:
+        return templates.TemplateResponse(request, "expense_form.html",
+                                          _form_context(db, None, f"Couldn't use that file: {exc}."), status_code=400)
+    token = receipts.save_temp(jpeg)
+    try:
+        result = receipts.read_receipt(receipts.make_client(), content, media_type, [c.name for c in cats])
+    except receipts.ReceiptError as exc:
+        return templates.TemplateResponse(request, "expense_form.html", _form_context(
+            db, None, f"Couldn't read the receipt: {exc}. You can still enter it by hand; the photo will be attached.",
+            {"receipt_token": token}))
+    except Exception as exc:  # API/network problems
+        logging.getLogger("receipts").warning("receipt read failed: %s", exc)
+        return templates.TemplateResponse(request, "expense_form.html", _form_context(
+            db, None, f"Couldn't reach Claude to read the receipt ({type(exc).__name__}). Enter it by hand or try again.",
+            {"receipt_token": token}))
+
+    when = receipts.when(result)
+    category = next((c for c in cats if c.name == result["category"]), None)
+    notes = " · ".join(x for x in (result["items"], result["payment"]) if x)
+    prefill = {"amount": f"{result['total']:,}".replace(",", "."), "merchant": result["merchant"],
+               "category_id": category.id if category else "", "occurred_at": when.strftime("%Y-%m-%dT%H:%M"),
+               "description": notes, "receipt_token": token}
+    receipt = {"category": category.name if category else None, "reason": result["reason"],
+               "confidence": result["confidence"], "token": token, "total": result["total"],
+               "category_id": category.id if category else None, "items": notes}
+    return templates.TemplateResponse(request, "expense_form.html", _form_context(
+        db, None, None, prefill, receipt, receipts.find_matches(db, result["total"], when)))
+
+
+@app.post("/receipts/attach")
+def attach_receipt(request: Request, db: DB, expense_id: Annotated[int, Form()],
+                   receipt_token: Annotated[str, Form()] = "", category_id: Annotated[str, Form()] = "",
+                   items: Annotated[str, Form()] = "", remember: Annotated[str, Form()] = ""):
+    """Use a scanned receipt for an expense that's already recorded (e.g. from a BCA email or statement)."""
+    from . import receipts
+
+    expense = db.get(Expense, expense_id)
+    if not expense:
+        flash(request, "That expense no longer exists.", "error")
+        return RedirectResponse("/", status_code=303)
+    category = db.get(Category, int(category_id)) if category_id.isdigit() else None
+    if category:
+        expense.category_id, expense.category_locked = category.id, True
+        if remember:
+            remember_merchant(db, expense.merchant, category.id)
+    if items and not expense.description:
+        expense.description = items
+    db.commit()
+    attached = receipts.attach(receipt_token, expense.id)
+    if category and remember:
+        apply_rules_to_all(db)
+    flash(request, f'Receipt {"attached to" if attached else "matched with"} "{expense.merchant}"'
+          + (f" and categorised as {category.name}." if category else "."))
+    return RedirectResponse(f"/?month={expense.occurred_at:%Y-%m}", status_code=303)
+
+
+@app.get("/receipts/{expense_id}")
+def view_receipt(expense_id: int):
+    from fastapi.responses import FileResponse
+
+    from . import receipts
+    path = receipts.receipt_path(expense_id)
+    if not path.exists():
+        raise HTTPException(404)
+    return FileResponse(path, media_type="image/jpeg")
 
 
 # ---------- reports ----------

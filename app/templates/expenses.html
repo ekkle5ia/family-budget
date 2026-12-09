@@ -99,6 +99,7 @@
     <noscript><button class="btn btn-sm btn-ghost">Filter</button></noscript>
   </form>
   {% if days %}<button type="button" class="btn btn-ghost btn-sm" id="select-toggle" aria-pressed="false">Select</button>{% endif %}
+  {% if ai_enabled %}<a href="/expenses/new" class="icon-btn" aria-label="Scan a receipt" title="Scan a receipt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></a>{% endif %}
 </div>
 
 {% if days %}

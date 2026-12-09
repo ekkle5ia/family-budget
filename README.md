@@ -9,6 +9,10 @@ A self-hosted family expense tracker for an Unraid server.
   emails don't cover (debit-card and QR purchases, bank fees, Flazz top-ups). Shows a preview, checks the
   bank's own total, skips anything already recorded, and never stores the PDF.
 - **Merchant rules** (Settings → Rules) put expenses into categories automatically.
+- **Receipt scanning** (with an Anthropic API key): photograph a receipt and Claude fills in the
+  expense (merchant, date, total incl. tax/service, items) and suggests a category; if the expense is
+  already recorded (e.g. from a statement) it offers to attach the receipt to it instead. Receipt photos
+  are kept compressed in the app-data folder.
 - **Optional AI suggestions**: with an Anthropic API key, new merchants get a suggested category
   (Claude, with web search for unfamiliar names) that you accept with one tap. Only the merchant
   name, plus the city for QRIS payments, is sent; never amounts, accounts or transfers to people.
